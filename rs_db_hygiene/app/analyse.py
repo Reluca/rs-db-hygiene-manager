@@ -8,15 +8,19 @@ Nur Standardbibliothek, damit das Modul auch ohne Add-on (z. B. per SSH) testbar
     python3 analyse.py --db /homeassistant/home-assistant_v2.db --cache /tmp/cache.db \
         --registry /homeassistant/.storage/core.entity_registry --states states.json
 """
+import hashlib
 import json
 import logging
 import os
 import re
 import sqlite3
+import threading
 import time
+import uuid
 import urllib.request
 
 import bestand
+import datenbank
 import struktur
 import zuwachs
 
@@ -59,6 +63,142 @@ CREATE TABLE attr_tage (metadata_id INTEGER, tag INTEGER, art TEXT, zeilen INTEG
                         PRIMARY KEY (metadata_id, tag, art));
 """
 
+ATTR_SEITEN = 2000
+ATTR_BUDGET_S = 180
+_ATTR_LOCK = threading.Lock()
+_ATTR_PHASE = {
+    "states": "States-Attribute lesen",
+    "entities": "Neueste States je Entität lesen",
+    "aggregate": "Zuordnungen und freie Attribute auswerten",
+    "save": "Ergebnis speichern",
+    "publish": "Ergebnis bereitstellen",
+}
+_ATTR_JOB_SCHEMA = """
+CREATE TABLE IF NOT EXISTS job (
+    id INTEGER PRIMARY KEY CHECK (id = 1), run_id TEXT NOT NULL, fingerprint TEXT NOT NULL,
+    status TEXT NOT NULL, phase TEXT NOT NULL, mode TEXT NOT NULL,
+    high_state INTEGER NOT NULL, state_cursor INTEGER NOT NULL, state_rows INTEGER NOT NULL, state_pages INTEGER NOT NULL,
+    high_entity INTEGER NOT NULL, entity_cursor INTEGER NOT NULL, entity_rows INTEGER NOT NULL,
+    group_aid INTEGER NOT NULL, group_mid INTEGER NOT NULL, group_rows INTEGER NOT NULL, group_total INTEGER NOT NULL,
+    output_cursor INTEGER NOT NULL, output_rows INTEGER NOT NULL,
+    offsets TEXT NOT NULL, chunk_size INTEGER NOT NULL,
+    started REAL NOT NULL, heartbeat REAL NOT NULL, resume_count INTEGER NOT NULL,
+    error_code TEXT
+);
+CREATE TABLE IF NOT EXISTS attr_groups (
+    attributes_id INTEGER NOT NULL, metadata_id INTEGER NOT NULL,
+    first_ts REAL NOT NULL, last_ts REAL NOT NULL, bytes INTEGER NOT NULL,
+    PRIMARY KEY (attributes_id, metadata_id)
+);
+CREATE TABLE IF NOT EXISTS attr_usage (attributes_id INTEGER PRIMARY KEY, users INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS latest (metadata_id INTEGER PRIMARY KEY, attributes_id INTEGER);
+CREATE TABLE IF NOT EXISTS aggregate (
+    aggregate_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    metadata_id INTEGER, tag INTEGER NOT NULL, art TEXT NOT NULL, zeilen INTEGER NOT NULL, bytes INTEGER NOT NULL,
+    UNIQUE (metadata_id, tag, art)
+);
+"""
+
+
+class AttributeAnalysisAborted(Exception):
+    """The user deliberately stopped the resumable attribute analysis."""
+
+
+def _attr_fingerprint(db_pfad):
+    if db_pfad == "mariadb":
+        settings = datenbank.optionen()["settings"]
+        target = {key: settings.get(key) for key in ("db_host", "db_port", "db_name", "db_socket", "db_tls", "db_tls_ca")}
+        target["backend"] = "mariadb"
+    else:
+        target = {"backend": "sqlite", "path": os.path.realpath(db_pfad)}
+    return hashlib.sha256(json.dumps(target, sort_keys=True).encode()).hexdigest()
+
+
+def _attr_job_path(attr_pfad):
+    return attr_pfad + ".resume.db"
+
+
+def attribut_status(attr_pfad):
+    """Public, credential-free checkpoint status for the app API and UI."""
+    pfad = _attr_job_path(attr_pfad)
+    if not os.path.exists(pfad):
+        return None
+    con = sqlite3.connect(f"file:{pfad}?mode=ro", uri=True, timeout=5)
+    try:
+        con.row_factory = sqlite3.Row
+        row = con.execute("SELECT * FROM job WHERE id = 1").fetchone()
+        if row is None:
+            return None
+        state = dict(row)
+    finally:
+        con.close()
+    phase = state["phase"]
+    pct = None
+    if phase == "states" and state["high_state"]:
+        pct = min(99, int(100 * state["state_cursor"] / state["high_state"]))
+    elif phase == "entities" and state["high_entity"]:
+        pct = min(99, int(100 * state["entity_cursor"] / state["high_entity"]))
+    elif phase in ("aggregate", "save") and state["group_total"]:
+        done = state["group_rows"] if phase == "aggregate" else state["output_rows"]
+        pct = min(99, int(100 * done / state["group_total"]))
+    return {
+        "run_id": state["run_id"], "mode": state["mode"], "status": state["status"],
+        "phase": phase, "phase_text": _ATTR_PHASE.get(phase, phase),
+        "state_rows": state["state_rows"], "state_pages": state["state_pages"],
+        "state_cursor": state["state_cursor"], "state_limit": state["high_state"],
+        "entity_rows": state["entity_rows"], "entity_cursor": state["entity_cursor"],
+        "entity_limit": state["high_entity"], "group_rows": state["group_rows"],
+        "group_total": state["group_total"], "output_rows": state["output_rows"],
+        "percent": pct, "started": state["started"], "heartbeat": state["heartbeat"],
+        "resume_count": state["resume_count"], "error_code": state["error_code"],
+        "resumable": state["status"] in ("running", "paused", "aborted"),
+    }
+
+
+def attribut_resume_verfuegbar(db_pfad, attr_pfad):
+    state = attribut_status(attr_pfad)
+    return bool(state and state["status"] in ("running", "paused")
+                and _attr_fingerprint(db_pfad) == _attr_fingerprint_from_file(attr_pfad))
+
+
+def _attr_fingerprint_from_file(attr_pfad):
+    pfad = _attr_job_path(attr_pfad)
+    con = sqlite3.connect(f"file:{pfad}?mode=ro", uri=True, timeout=5)
+    try:
+        row = con.execute("SELECT fingerprint FROM job WHERE id = 1").fetchone()
+        return row[0] if row else ""
+    finally:
+        con.close()
+
+
+def _attr_query(ha, sql, params=()):
+    limited = getattr(ha, "execute_limited", None)
+    return limited(sql, params, timeout_s=5) if limited else ha.execute(sql, params)
+
+
+def _attr_tag(ts, abschnitte):
+    offset = abschnitte[0][2]
+    for start, _end, kandidat in abschnitte[1:]:
+        if ts < start:
+            break
+        offset = kandidat
+    return int((ts + offset) // TAG)
+
+
+def attribut_abbrechen(attr_pfad):
+    """Persist the user's abort choice so process restart does not silently resume it."""
+    pfad = _attr_job_path(attr_pfad)
+    if not os.path.exists(pfad):
+        return None
+    con = sqlite3.connect(pfad, timeout=10)
+    try:
+        con.execute("UPDATE job SET status = 'aborted', heartbeat = ? WHERE id = 1 AND status IN ('running', 'paused')",
+                    (time.time(),))
+        con.commit()
+    finally:
+        con.close()
+    return attribut_status(attr_pfad)
+
 
 def versatz_abschnitte(von_ts, bis_ts):
     """Lückenlose Abschnitte [beginn, ende, versatz_s] mit gleichem UTC-Versatz der Ortszeit
@@ -98,13 +238,13 @@ def _abschnitte_fuer(ha, jetzt):
 
 def oeffne_ha_db(pfad):
     """Öffnet die HA-Datenbank strikt lesend."""
-    con = sqlite3.connect(f"file:{pfad}?mode=ro", uri=True, timeout=60)
-    con.execute("PRAGMA query_only = 1")
-    return con
+    return datenbank.oeffne(pfad)
 
 
 def db_belegt_bytes(pfad):
     """Dateigröße ohne freie Seiten (freelist) – so groß wäre die Datei nach einem Repack. Ohne lesbare Kopfdaten die rohe Dateigröße."""
+    if pfad == "mariadb":
+        return datenbank.groesse(pfad)
     groesse = os.path.getsize(pfad)
     try:
         con = oeffne_ha_db(pfad)
@@ -547,84 +687,250 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
     return werte
 
 
-def attribut_analyse(db_pfad, attr_pfad):
+def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, mode="attribute"):
     """Attribut-Volumen pro Entität und Tag (erste/letzte Verwendung je Attributzeile).
 
-    Schwer: liest alle 73 Mio. States über den Index ix_states_attributes_id, ca. 10 min.
-    Nur auf Knopfdruck, nicht im Nachtlauf.
+    Liest die Recorder-DB strikt lesend in wiederaufnehmbaren state_id-Seiten. Aggregationen
+    und Cursor liegen in einer app-eigenen SQLite-Datei neben dem Attributcache.
     """
+    if not _ATTR_LOCK.acquire(blocking=False):
+        raise RuntimeError("Attribut-Analyse läuft bereits")
     start = time.time()
-    erwartet = None                        # Zuordnungen der letzten Attribut-Analyse = ungefähre Gesamtzahl
-    try:
-        c0 = sqlite3.connect(f"file:{attr_pfad}?mode=ro", uri=True)
-        erwartet = int(dict(c0.execute("SELECT schluessel, wert FROM info")).get("zuordnungen") or 0) or None
-        c0.close()
-    except (sqlite3.Error, ValueError):
-        pass
-    FORTSCHRITT.clear()
-    FORTSCHRITT.update(art="attribute", zeilen=0, erwartet=erwartet, schritt="SQLite liest und gruppiert die States")
-    _LOG.info("Attribut-Analyse gestartet%s", f" (letztes Mal {erwartet:,} Zuordnungen)".replace(",", ".") if erwartet else "")
-    ha = oeffne_ha_db(db_pfad)
-    abschnitte = _abschnitte_fuer(ha, time.time())          # Lokale Kalendertage wie die Analyse
-    cur = ha.execute(
-        f"SELECT s.metadata_id, {tag_sql('MIN(s.last_updated_ts)', abschnitte)}, "
-        f"{tag_sql('MAX(s.last_updated_ts)', abschnitte)}, LENGTH(a.shared_attrs), s.attributes_id "
-        "FROM states s JOIN state_attributes a ON a.attributes_id = s.attributes_id "
-        "GROUP BY s.attributes_id, s.metadata_id")
-    agg = {}
-    anzahl = 0
-    # Merker für die Art „frei“ – wie oft wird eine Attributzeile von verschiedenen Entitäten benutzt?
-    nutzer, letzte = {}, []
-
-    def zaehle(k, laenge):
-        z = agg.get(k)
-        if z:
-            z[0] += 1
-            z[1] += laenge
-        else:
-            agg[k] = [1, laenge]
-
-    for mid, erst, letzt, laenge, aid in cur:
-        anzahl += 1
-        if anzahl % 20000 == 0:
-            FORTSCHRITT.update(zeilen=anzahl, schritt="Zuordnungen auswerten")
-        laenge = laenge or 0
-        for art, tag in (("erst", erst), ("letzt", letzt)):
-            zaehle((mid, tag, art), laenge)
-        nutzer[aid] = nutzer.get(aid, 0) + 1
-        letzte.append((mid, letzt, laenge, aid))
-    # Das Abtrennen der Integration (kern.kuerze_attribute) lässt dem neuesten State jeder Entität seine Attribute
-    # und trennt nur ab, was danach kein State mehr benutzt. „frei“ zählt deshalb nur Attributzeilen, die genau
-    # eine Entität benutzt und die nicht am neuesten State dieser Entität hängen. Sonst stünden Entitäten jeden Lauf mit
-    # Attribut-Aufträgen im Plan, die nichts abtrennen können (z. B. selten schreibende Entitäten, geteilte Attribute).
-    FORTSCHRITT.update(zeilen=anzahl, schritt="Neueste States je Entität lesen")
-    neueste = {}
-    for (mid,) in ha.execute("SELECT DISTINCT metadata_id FROM states_meta"):
-        z = ha.execute("SELECT attributes_id FROM states WHERE metadata_id = ? ORDER BY last_updated_ts DESC LIMIT 1", (mid,)).fetchone()
-        if z and z[0] is not None:
-            neueste[mid] = z[0]
-    ha.close()
-    for mid, letzt, laenge, aid in letzte:
-        if nutzer.get(aid) == 1 and neueste.get(mid) != aid:
-            zaehle((mid, letzt, "frei"), laenge)
-    del letzte, nutzer
-    FORTSCHRITT.update(zeilen=anzahl, schritt="Ergebnis speichern")
-
+    checkpoint_path = _attr_job_path(attr_pfad)
     neu = attr_pfad + ".neu"
-    if os.path.exists(neu):
-        os.remove(neu)
-    c = sqlite3.connect(neu)
-    c.executescript(ATTR_SCHEMA)
-    c.executemany("INSERT INTO attr_tage VALUES (?,?,?,?,?)", ((k[0], k[1], k[2], v[0], v[1]) for k, v in agg.items()))
-    dauer = time.time() - start
-    c.executemany("INSERT INTO info VALUES (?,?)", [
-        ("analyse_zeit", str(time.time())), ("analyse_dauer_s", str(round(dauer, 1))), ("zuordnungen", str(anzahl)),
-        ("mit_frei", "1")])   # Art „frei“ vorhanden
-    c.commit()
-    c.close()
-    _ersetze_datei(neu, attr_pfad)
-    _LOG.info("Attribut-Analyse fertig in %.1f s (%d Zuordnungen)", dauer, anzahl)
-    return {"dauer_s": round(dauer, 1), "zuordnungen": anzahl}
+    abbruch_event = abbruch_event or threading.Event()
+    ha = None
+    c = None
+    try:
+        ha = oeffne_ha_db(db_pfad)
+        fingerprint = _attr_fingerprint(db_pfad)
+        c = sqlite3.connect(checkpoint_path, timeout=30)
+        c.executescript(_ATTR_JOB_SCHEMA)
+        c.row_factory = sqlite3.Row
+        row = c.execute("SELECT * FROM job WHERE id = 1").fetchone()
+        resume = bool(row and row["fingerprint"] == fingerprint
+                      and row["status"] in ("running", "paused", "aborted"))
+        if resume:
+            state = dict(row)
+            if state["phase"] == "publish":
+                if os.path.exists(attr_pfad):
+                    try:
+                        with sqlite3.connect(f"file:{attr_pfad}?mode=ro", uri=True) as existing:
+                            info = dict(existing.execute("SELECT schluessel, wert FROM info"))
+                        if info.get("analyse_run_id") == state["run_id"]:
+                            c.execute("UPDATE job SET status='complete', heartbeat=? WHERE id=1", (time.time(),))
+                            c.commit()
+                            return {"status": "complete", "dauer_s": round(time.time() - state["started"], 1),
+                                    "zuordnungen": c.execute("SELECT COUNT(*) FROM attr_groups").fetchone()[0],
+                                    "resume_count": state["resume_count"]}
+                    except sqlite3.Error:
+                        pass
+            if state["phase"] in ("save", "publish") and not os.path.exists(neu):
+                with sqlite3.connect(neu) as output:
+                    output.executescript(ATTR_SCHEMA)
+                c.execute("UPDATE job SET phase='save', output_cursor=0, output_rows=0 WHERE id=1")
+                c.commit()
+            resume_count = state["resume_count"] + 1
+            c.execute("UPDATE job SET status='running', heartbeat=?, resume_count=?, error_code=NULL WHERE id=1",
+                      (time.time(), resume_count))
+            c.commit()
+            _LOG.info("Attribut-Analyse wird ab Checkpoint fortgesetzt (Resume %d)", resume_count)
+        else:
+            c.executescript("DELETE FROM attr_groups; DELETE FROM attr_usage; DELETE FROM latest; DELETE FROM aggregate;")
+            if os.path.exists(neu):
+                os.remove(neu)
+            high_state = ha.execute("SELECT MAX(state_id) FROM states").fetchone()[0] or 0
+            high_entity = ha.execute("SELECT MAX(metadata_id) FROM states_meta").fetchone()[0] or 0
+            abschnitte = _abschnitte_fuer(ha, time.time())
+            initial = (uuid.uuid4().hex, fingerprint, "running", "states", mode, high_state, 0, 0, 0,
+                       high_entity, 0, 0, 0, 0, 0, 0, 0, 0, json.dumps(abschnitte), ATTR_SEITEN,
+                       time.time(), time.time(), 0)
+            c.execute("INSERT OR REPLACE INTO job VALUES (1," + ",".join("?" for _ in initial) + ",NULL)", initial)
+            c.commit()
+            _LOG.info("Attribut-Analyse gestartet; Seitenlimit %d", ATTR_SEITEN)
+        abschnitte = json.loads(c.execute("SELECT offsets FROM job WHERE id=1").fetchone()[0])
+
+        def speichern(phase=None, **werte):
+            if phase is not None:
+                werte["phase"] = phase
+            werte["heartbeat"] = time.time()
+            if werte:
+                set_sql = ", ".join(f"{key}=?" for key in werte)
+                c.execute(f"UPDATE job SET {set_sql} WHERE id=1", tuple(werte.values()))
+                c.commit()
+            status = dict(c.execute("SELECT * FROM job WHERE id=1").fetchone())
+            FORTSCHRITT.clear()
+            FORTSCHRITT.update(
+                art="attribute", status=status["status"], schritt=_ATTR_PHASE.get(status["phase"], status["phase"]),
+                phase=status["phase"], zeilen=status["state_rows"], seiten=status["state_pages"],
+                cursor=status["state_cursor"], limit=status["high_state"], entities=status["entity_rows"],
+                entity_cursor=status["entity_cursor"], entity_limit=status["high_entity"],
+                gruppen=status["group_rows"], gruppen_gesamt=status["group_total"],
+                output=status["output_rows"], resume_count=status["resume_count"],
+                heartbeat=status["heartbeat"], run_id=status["run_id"])
+            return status
+
+        def pause_or_abort():
+            if abbruch_event.is_set():
+                c.execute("UPDATE job SET status='aborted', heartbeat=? WHERE id=1", (time.time(),))
+                c.commit()
+                speichern()
+                raise AttributeAnalysisAborted()
+            if budget_s is not None and time.time() - start >= budget_s:
+                c.execute("UPDATE job SET status='paused', heartbeat=? WHERE id=1", (time.time(),))
+                c.commit()
+                speichern()
+                return True
+            return False
+
+        while True:
+            state = speichern()
+            phase = state["phase"]
+            if phase == "states":
+                rows = _attr_query(ha,
+                    "SELECT s.state_id, s.metadata_id, s.last_updated_ts, LENGTH(a.shared_attrs), s.attributes_id "
+                    "FROM states s LEFT JOIN state_attributes a ON a.attributes_id=s.attributes_id "
+                    "WHERE s.state_id > ? AND s.state_id <= ? ORDER BY s.state_id LIMIT ?",
+                    (state["state_cursor"], state["high_state"], state["chunk_size"])).fetchall()
+                if not rows:
+                    speichern("entities")
+                    continue
+                c.execute("BEGIN")
+                for _sid, mid, ts, size, aid in rows:
+                    if aid is None:
+                        continue
+                    group_mid = -1 if mid is None else mid
+                    c.execute("""INSERT INTO attr_groups VALUES (?,?,?,?,?)
+                        ON CONFLICT(attributes_id, metadata_id) DO UPDATE SET
+                        first_ts=MIN(first_ts, excluded.first_ts), last_ts=MAX(last_ts, excluded.last_ts)""",
+                        (aid, group_mid, ts or 0, ts or 0, size or 0))
+                c.execute("UPDATE job SET state_cursor=?, state_rows=state_rows+?, state_pages=state_pages+1, heartbeat=? WHERE id=1",
+                          (rows[-1][0], len(rows), time.time()))
+                c.commit()
+                if pause_or_abort():
+                    return {"status": "paused"}
+                continue
+
+            if phase == "entities":
+                rows = _attr_query(ha,
+                    "SELECT metadata_id FROM states_meta WHERE metadata_id > ? AND metadata_id <= ? "
+                    "ORDER BY metadata_id LIMIT ?", (state["entity_cursor"], state["high_entity"], state["chunk_size"])).fetchall()
+                if not rows:
+                    total = c.execute("SELECT COUNT(*) FROM attr_groups").fetchone()[0]
+                    speichern("aggregate", group_total=total, group_aid=0, group_mid=0, group_rows=0)
+                    continue
+                mids = [row[0] for row in rows]
+                placeholders = ",".join("?" for _ in mids)
+                newest = _attr_query(ha,
+                    "SELECT s.metadata_id, s.attributes_id FROM states s JOIN "
+                    "(SELECT s1.metadata_id, MAX(s1.state_id) AS state_id FROM states s1 JOIN "
+                    f"(SELECT metadata_id, MAX(last_updated_ts) AS last_ts FROM states "
+                    f"WHERE state_id <= ? AND metadata_id IN ({placeholders}) GROUP BY metadata_id) q "
+                    "ON s1.metadata_id=q.metadata_id AND s1.last_updated_ts=q.last_ts "
+                    "GROUP BY s1.metadata_id) latest ON s.state_id=latest.state_id",
+                    [state["high_state"], *mids]).fetchall()
+                c.execute("BEGIN")
+                c.executemany("INSERT OR REPLACE INTO latest VALUES (?,?)", newest)
+                c.execute("UPDATE job SET entity_cursor=?, entity_rows=entity_rows+?, heartbeat=? WHERE id=1",
+                          (mids[-1], len(mids), time.time()))
+                c.commit()
+                if pause_or_abort():
+                    return {"status": "paused"}
+                continue
+
+            if phase in ("aggregate", "free"):
+                rows = c.execute(
+                    "SELECT attributes_id, metadata_id, first_ts, last_ts, bytes FROM attr_groups "
+                    "WHERE attributes_id > ? OR (attributes_id = ? AND metadata_id > ?) "
+                    "ORDER BY attributes_id, metadata_id LIMIT ?",
+                    (state["group_aid"], state["group_aid"], state["group_mid"], state["chunk_size"])).fetchall()
+                if not rows:
+                    if phase == "aggregate":
+                        speichern("free", group_aid=0, group_mid=0, group_rows=0)
+                    else:
+                        speichern("save", group_total=c.execute("SELECT COUNT(*) FROM aggregate").fetchone()[0],
+                                  output_cursor=0, output_rows=0)
+                        if os.path.exists(neu):
+                            os.remove(neu)
+                        with sqlite3.connect(neu) as output:
+                            output.executescript(ATTR_SCHEMA)
+                    continue
+                c.execute("BEGIN")
+                for aid, mid, first_ts, last_ts, size in rows:
+                    if phase == "aggregate":
+                        for art, ts in (("erst", first_ts), ("letzt", last_ts)):
+                            tag = _attr_tag(ts, abschnitte)
+                            c.execute("""INSERT INTO aggregate(metadata_id,tag,art,zeilen,bytes) VALUES (?,?,?,1,?)
+                                ON CONFLICT(metadata_id,tag,art) DO UPDATE SET
+                                zeilen=zeilen+1, bytes=bytes+excluded.bytes""", (mid, tag, art, size))
+                        c.execute("""INSERT INTO attr_usage VALUES (?,1)
+                            ON CONFLICT(attributes_id) DO UPDATE SET users=users+1""", (aid,))
+                    else:
+                        usage = c.execute("SELECT users FROM attr_usage WHERE attributes_id=?", (aid,)).fetchone()
+                        latest = c.execute("SELECT attributes_id FROM latest WHERE metadata_id=?", (mid,)).fetchone()
+                        if usage and usage[0] == 1 and (not latest or latest[0] != aid):
+                            tag = _attr_tag(last_ts, abschnitte)
+                            c.execute("""INSERT INTO aggregate(metadata_id,tag,art,zeilen,bytes) VALUES (?,?,'frei',1,?)
+                                ON CONFLICT(metadata_id,tag,art) DO UPDATE SET
+                                zeilen=zeilen+1, bytes=bytes+excluded.bytes""", (mid, tag, size))
+                last_aid, last_mid = rows[-1][0], rows[-1][1]
+                c.execute("UPDATE job SET group_aid=?, group_mid=?, group_rows=group_rows+?, heartbeat=? WHERE id=1",
+                          (last_aid, last_mid, len(rows), time.time()))
+                c.commit()
+                if pause_or_abort():
+                    return {"status": "paused"}
+                continue
+
+            if phase == "save":
+                rows = c.execute(
+                    "SELECT aggregate_id, metadata_id, tag, art, zeilen, bytes FROM aggregate "
+                    "WHERE aggregate_id > ? ORDER BY aggregate_id LIMIT ?",
+                    (state["output_cursor"], state["chunk_size"])).fetchall()
+                if not rows:
+                    dauer = time.time() - state["started"]
+                    with sqlite3.connect(neu) as output:
+                        output.executemany("INSERT OR REPLACE INTO info VALUES (?,?)", [
+                            ("analyse_zeit", str(time.time())), ("analyse_dauer_s", str(round(dauer, 1))),
+                            ("zuordnungen", str(c.execute("SELECT COUNT(*) FROM attr_groups").fetchone()[0])),
+                            ("mit_frei", "1"),
+                            ("analyse_run_id", state["run_id"])])
+                    speichern("publish")
+                    continue
+                with sqlite3.connect(neu) as output:
+                    output.executemany("INSERT OR REPLACE INTO attr_tage VALUES (?,?,?,?,?)",
+                               ((None if r[1] == -1 else r[1], r[2], r[3], r[4], r[5]) for r in rows))
+                c.execute("UPDATE job SET output_cursor=?, output_rows=output_rows+?, heartbeat=? WHERE id=1",
+                          (rows[-1][0], len(rows), time.time()))
+                c.commit()
+                if pause_or_abort():
+                    return {"status": "paused"}
+                continue
+
+            if phase == "publish":
+                _ersetze_datei(neu, attr_pfad)
+                speichern(status="complete", error_code=None)
+                dauer = time.time() - state["started"]
+                _LOG.info("Attribut-Analyse fertig in %.1f s (%d Zuordnungen, Resume %d)",
+                          dauer, c.execute("SELECT COUNT(*) FROM attr_groups").fetchone()[0], state["resume_count"])
+                return {"status": "complete", "dauer_s": round(dauer, 1),
+                        "zuordnungen": c.execute("SELECT COUNT(*) FROM attr_groups").fetchone()[0],
+                        "resume_count": state["resume_count"]}
+
+            raise RuntimeError("Ungültiger Attribut-Analyse-Checkpoint")
+    except AttributeAnalysisAborted:
+        return {"status": "aborted"}
+    except Exception as error:
+        if c is not None:
+            c.execute("UPDATE job SET status='failed', heartbeat=?, error_code=? WHERE id=1",
+                      (time.time(), type(error).__name__[:80]))
+            c.commit()
+        raise
+    finally:
+        if c is not None:
+            c.close()
+        if ha is not None:
+            ha.close()
+        _ATTR_LOCK.release()
 
 
 if __name__ == "__main__":

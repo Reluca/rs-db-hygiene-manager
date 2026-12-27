@@ -10,7 +10,7 @@ wofür HA keinen eigenen Dienst je Entität bzw. Event-Typ hat. Dazu rs_db_hygie
 States einzelner Entitäten vor einem exakten Zeitpunkt (z. B. lokale Mitternacht) über HAs PurgeEntitiesTask. Die Arbeit läuft als Aufgabe in der Warteschlange
 des Recorders – wie HAs eigener Purge –, damit es keine Sperrkonflikte gibt und die Caches des Recorders stimmen.
 
-Schutz: Die Integration arbeitet nur mit SQLite und nur bei Recorder-Schemas, die in kompatibilitaet.json freigegeben sind.
+Schutz: Die Integration arbeitet nur mit SQLite oder MariaDB und nur bei Recorder-Schemas, die in kompatibilitaet.json freigegeben sind.
 Sie nutzt interne Schnittstellen des Recorders und muss nach HA-Updates geprüft werden.
 """
 from __future__ import annotations
@@ -24,6 +24,7 @@ from typing import Any
 
 import voluptuous as vol
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 
 from homeassistant.components.recorder import statistics as rec_statistics
 from homeassistant.components.recorder.const import SupportedDialect
@@ -86,6 +87,11 @@ SCHEMA = vol.Schema({
     vol.Optional("alle", default=False): cv.boolean,
     vol.Optional("mit_meta", default=False): cv.boolean,
     vol.Optional("max_zeilen", default=100_000): vol.All(vol.Coerce(int), vol.Range(min=1, max=1_000_000)),
+    vol.Optional("batch_size", default=kern.BATCH): vol.All(vol.Coerce(int), vol.Range(min=100, max=10_000)),
+    vol.Optional("erwartete_db"): cv.string,
+    vol.Optional("erwarteter_server"): vol.Coerce(int),
+    vol.Optional("erwarteter_host"): cv.string,
+    vol.Optional("erwarteter_port"): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
     vol.Optional("nur_zaehlen", default=False): cv.boolean,
 })
 # States bestimmter Entitäten vor einem exakten Zeitpunkt löschen (wie recorder.purge_entities,
@@ -93,23 +99,54 @@ SCHEMA = vol.Schema({
 SCHEMA_STATES = vol.Schema({
     vol.Required("entity_id"): vol.All(cv.ensure_list, [cv.entity_id], vol.Length(min=1)),
     vol.Required("vor_ts"): vol.All(vol.Coerce(float), vol.Range(min=0)),
+    vol.Optional("erwartete_db"): cv.string,
+    vol.Optional("erwarteter_server"): vol.Coerce(int),
+    vol.Optional("erwarteter_host"): cv.string,
+    vol.Optional("erwarteter_port"): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
 })
 
 
 class _Db:
     """Adapter für kern.loesche auf eine SQLAlchemy-Session."""
 
-    def __init__(self, session):
+    def __init__(self, session, mariadb=False):
         self.s = session
+        self.mariadb = mariadb
 
     def query(self, sql, params=None):
-        return self.s.execute(text(sql), params or {}).all()
+        return self.s.execute(self.statement(sql), params or {}).all()
 
     def execute(self, sql, params=None):
-        return self.s.execute(text(sql), params or {}).rowcount
+        return self.s.execute(self.statement(sql), params or {}).rowcount
+
+    def statement(self, sql):
+        if self.mariadb:
+            return text("SET STATEMENT max_statement_time=30, innodb_lock_wait_timeout=5 FOR " + sql)
+        return text(sql)
 
     def commit(self):
         self.s.commit()
+
+    def retry(self, operation):
+        for attempt in range(3):
+            try:
+                return operation()
+            except OperationalError as err:
+                orig = err.orig
+                code = orig.args[0] if orig.args and isinstance(orig.args[0], int) else None
+                if not self.mariadb or code not in (1205, 1213) or attempt == 2:
+                    raise
+                self.s.rollback()
+                time.sleep(0.25 * (2 ** attempt))
+
+
+def _cache_bereinigen(instance, ergebnis):
+    if frei := set(ergebnis.get("freie_data_ids", ())):
+        instance.event_data_manager.evict_purged(frei)
+    if frei := set(ergebnis.get("freie_attr_ids", ())):
+        instance.state_attributes_manager.evict_purged(frei)
+    if ids := ergebnis.get("statistik_ids"):
+        rec_statistics.get_short_term_statistics_run_cache(instance.hass).remove_metadata_ids(ids)
 
 
 @dataclass(slots=True)
@@ -127,19 +164,15 @@ class PurgeTask(RecorderTask):
             grenze = None if a["alle"] else (a["vor_ts"] if a.get("vor_ts") is not None else time.time() - a["keep_days"] * TAG)
             behalten = []
             with session_scope(session=instance.get_session()) as session:
-                erg = kern.loesche(_Db(session), a["tabelle"], a["namen"], grenze, a["max_zeilen"], a["nur_zaehlen"], a["alle"])
+                db = _Db(session, mariadb=instance.dialect_name == SupportedDialect.MYSQL)
+                erg = kern.loesche(db, a["tabelle"], a["namen"], grenze, a["max_zeilen"], a["nur_zaehlen"], a["alle"],
+                                  a["batch_size"], nach_commit=lambda batch: _cache_bereinigen(instance, batch))
                 if a["mit_meta"] and not a["nur_zaehlen"] and erg["rest"] == 0:
                     # statistics_meta nur ohne 5-Min-Zeilen entfernen – clear_statistics löscht sie sonst
                     # per ON DELETE CASCADE ungezählt mit; der Eintrag bleibt, bis die Kurzzeit-Regel sie entfernt hat
-                    behalten = kern.mit_kurzzeit(_Db(session), a["namen"])
-            frei = set(erg.pop("freie_data_ids"))
-            if frei:
-                # wie HAs eigener Purge: gelöschte event_data aus dem Cache nehmen, sonst zeigen neue Events darauf
-                instance.event_data_manager.evict_purged(frei)
-            frei_attr = set(erg.pop("freie_attr_ids", ()))
-            if frei_attr:
-                # Ebenso gelöschte state_attributes (sonst verweisen neue States auf eine gelöschte Zeile)
-                instance.state_attributes_manager.evict_purged(frei_attr)
+                    behalten = kern.mit_kurzzeit(db, a["namen"])
+            erg.pop("freie_data_ids")
+            erg.pop("freie_attr_ids", None)
             if a["mit_meta"] and not a["nur_zaehlen"] and erg["rest"] == 0:
                 # Langzeit „keine“ für Verwaiste / Statistik ohne Entität: samt statistics_meta (HA-Funktion)
                 weg = [n for n in a["namen"] if n not in behalten]
@@ -170,7 +203,7 @@ async def _pruefe_recorder(hass: HomeAssistant):
     # Registrierung und muss sie auch nutzen können, solange der Eintrag nicht geladen ist (Setup-Wiederholung, Reload)
     k = await hass.async_add_executor_job(kompatibilitaet.lade, hass.config.path(kompatibilitaet.EIGENE))
     instance = get_instance(hass)
-    if instance.dialect_name != SupportedDialect.SQLITE:
+    if instance.dialect_name not in (SupportedDialect.SQLITE, SupportedDialect.MYSQL):
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="nur_sqlite",
                                  translation_placeholders={"dialekt": str(instance.dialect_name)})
     # Freigegebener Bereich aus kompatibilitaet.json statt einer festen Zahl; Code- und DB-Schema müssen drin sein
@@ -179,6 +212,29 @@ async def _pruefe_recorder(hass: HomeAssistant):
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="schema_nicht_freigegeben",
                                  translation_placeholders={"schema": f"{instance.schema_version}/{SCHEMA_VERSION}", "freigegeben": frei})
     return instance
+
+
+def _pruefe_ziel(instance, daten):
+    if instance.dialect_name != SupportedDialect.MYSQL:
+        if daten.get("erwartete_db"):
+            raise HomeAssistantError("MariaDB-Analyse kann nicht auf einen anderen Recorder-Backend schreiben.")
+        return
+    if not daten.get("erwartete_db") or daten.get("erwarteter_server") is None:
+        raise HomeAssistantError("MariaDB-Zielidentität fehlt; Löschung wurde verweigert.")
+    with session_scope(session=instance.get_session()) as session:
+        url = session.get_bind().url
+        host = (url.host or "").lower().rstrip(".")
+        expected_host = (daten.get("erwarteter_host") or "").lower().rstrip(".")
+        port = url.port or 3306
+        database_name, server_id, version = session.execute(text("SELECT DATABASE(), @@server_id, VERSION()")).one()
+    if "mariadb" not in str(version).lower():
+        raise HomeAssistantError("Der konfigurierte MariaDB-Adapter ist mit diesem MySQL-Recorder nicht kompatibel.")
+    if expected_host and host != expected_host:
+        raise HomeAssistantError("MariaDB-Zielhost weicht vom Home-Assistant-Recorder ab.")
+    if port != daten.get("erwarteter_port", 3306):
+        raise HomeAssistantError("MariaDB-Zielport weicht vom Home-Assistant-Recorder ab.")
+    if database_name != daten["erwartete_db"] or int(server_id) != daten["erwarteter_server"]:
+        raise HomeAssistantError("Die Analyse-Datenbank weicht vom Home-Assistant-Recorder ab; Löschen verweigert.")
 
 
 async def _schema_pruefen(hass: HomeAssistant) -> dict[str, Any]:
@@ -221,6 +277,7 @@ async def _purge(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     if a["mit_meta"] and not (a["alle"] and a["tabelle"] == "statistics"):
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="mit_meta")
     instance = await _pruefe_recorder(hass)
+    await hass.async_add_executor_job(_pruefe_ziel, instance, a)
     future = hass.loop.create_future()
     instance.queue_task(PurgeTask(hass, a, future))
     try:
@@ -240,6 +297,7 @@ async def _purge_states(hass: HomeAssistant, call: ServiceCall) -> ServiceRespon
     if vor_ts > time.time():
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="vor_ts_zukunft")
     instance = await _pruefe_recorder(hass)
+    await hass.async_add_executor_job(_pruefe_ziel, instance, dict(call.data))
     ziel = frozenset(ids)
     vor = datetime.fromtimestamp(vor_ts, tz=timezone.utc)
     instance.queue_task(PurgeEntitiesTask(lambda eid: eid in ziel, vor))

@@ -5,7 +5,7 @@ ARG BUILD_FROM=ghcr.io/home-assistant/base:3.24@sha256:5021aac8a4b7f2a1397e23a97
 FROM ${BUILD_FROM}
 
 # Alpine-Pakete statt pip: keine Kompilierung, keine Fremdquellen
-RUN apk add --no-cache python3 py3-aiohttp py3-cryptography py3-pynacl
+RUN apk add --no-cache python3 py3-aiohttp py3-cryptography py3-pynacl py3-pymysql py3-yaml
 
 # securetar (liest die Backups von Home Assistant) gibt es nicht als Alpine-Paket: reines Python von PyPI, per Prüfsumme festgelegt.
 # pip wird danach wieder entfernt.

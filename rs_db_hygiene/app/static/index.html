@@ -2447,7 +2447,7 @@ async function ladeStatus() {
     // aktuelle Werte in der Hilfe
     document.querySelectorAll('[data-live="pkd"]').forEach(el => el.textContent = s.analyse?.purge_keep_days ? tageJahre(+s.analyse.purge_keep_days) : "–");
     setzeBedienTooltips();
-    zeigeBanner(s.optionen || {}, s.pruefung, s.vorlauf);
+    zeigeBanner(s.optionen || {}, s.pruefung, s.vorlauf, s.datenbank);
     zeigeStand(s);
     zeigeLauf(s);
     return s;
@@ -2476,8 +2476,15 @@ function zeigeKennung(a) {
 const VORLAUF_TIP = "Vorlauf = Tage bis zur ersten Löschung des frühesten betroffenen Datensatzes (Stand der letzten Analyse); Entitäten, deren Daten schon gelöscht werden, zählen nicht. „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze, kommt eine Entität ins Warnfenster oder wird sie rot, erscheint sie wieder.";
 // Neuzugänge (Knopf „Neue Entitäten“)
 const VORLAUF_TIP_NEU = "Neue Entitäten seit der Bestätigung der Kurzzeit von HA:standard, gebündelt nach Gerät bzw. Integration. Je Bündel eine Regel anlegen oder „Standard passt“ wählen – das gilt, bis sich die Kurzzeit von HA:standard ändert.";
-function zeigeBanner(o, pruefung, vorlauf) {
+function zeigeBanner(o, pruefung, vorlauf, datenbank) {
   const t = [];
+  if (datenbank?.status === "manual") {
+    t.push(["Recorder-Datenbank nicht erkannt:", "Recorder-Konfiguration nicht automatisch lesbar – Datenbanktyp und Zugangsdaten unter Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration manuell ergänzen.", ""]);
+  } else if (datenbank?.backend === "mariadb" && datenbank.status === "detected") {
+    const s = datenbank.settings || {};
+    const ziel = s.db_socket ? `Socket ${s.db_socket}` : `${s.db_host || "?"}:${s.db_port || 3306}/${s.db_name || "?"}`;
+    t.push(["", `MariaDB erkannt – Recorder-Ziel ${ziel}; Werte unter Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration manuell überschreibbar.`, ""]);
+  }
   if (!o.loeschen_freigegeben) t.push(["Löschen gesperrt:", `„Löschen freigegeben“ ist aus (${SCHALTER_ORT}).`, ""]);
   if (!o.automatik_freigegeben) t.push(["Automatik gesperrt:", `Läufe aus HA (Knopf, Dienst, Automation) sind aus${o.loeschen_freigegeben ? " – manuelles Löschen im Tab „Löschen“ geht weiter" : ""} („Automatik freigegeben“, ${SCHALTER_ORT}).`, ""]);
   for (const w of pruefung?.warnungen || []) {
@@ -2520,7 +2527,7 @@ $("#btnQuittiert").addEventListener("click", async ev => {
     let r = null;
     for (const s of schl) r = await postJson("vorlauf/quittieren", { schluessel: s, quittiert: false });
     if (S.status) S.status.vorlauf = r.vorlauf;
-    zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, r.vorlauf);
+    zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, r.vorlauf, S.status?.datenbank);
   } catch (e) { meldung("Wieder einblenden fehlgeschlagen", e.message); }
   finally { k.disabled = false; }
 });
@@ -2560,7 +2567,7 @@ function neuEntitaetenDialog() {
     p.disabled = true;
     try { const x = await postJson("vorlauf/quittieren", { schluessel: b.schluessel, quittiert: true });
           if (S.status) S.status.vorlauf = x.vorlauf;
-          zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, x.vorlauf);
+          zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, x.vorlauf, S.status?.datenbank);
           p.closest("tr").remove();
           if (!$("#dlgInhalt tbody tr")) $("#dlg").close(); }
     catch (e) { p.disabled = false; meldung("Speichern fehlgeschlagen", e.message); }
@@ -2576,7 +2583,7 @@ $("#banner").addEventListener("click", async ev => {
     q.disabled = true;
     try { const r = await postJson("vorlauf/quittieren", { schluessel: q.dataset.quitt, quittiert: true });
           if (S.status) S.status.vorlauf = r.vorlauf;
-          zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, r.vorlauf); }
+          zeigeBanner(S.status?.optionen || {}, S.status?.pruefung, r.vorlauf, S.status?.datenbank); }
     catch (e) { q.disabled = false; meldung("Quittieren fehlgeschlagen", e.message); }
     return;
   }
@@ -2637,6 +2644,30 @@ function zeigeLauf(s) {
       ${zahl(f.stunden)} von ${zahl(f.geplant)} Stunden · ${esc(f.aktuell)}</div>
       <div class="balken"><i style="width:${100 * f.stunden / f.geplant}%"></i></div>`;
     box.hidden = false;
+  } else if (j && (j.art === "attribute" || (j.art === "beide" && j.schritt === "attribute"))) {
+    const f = j.fortschritt || s.attribut_job || {}, lief = Date.now() / 1000 - (f.started || j.start);
+    const anteil = f.percent == null ? 0 : f.percent;
+    const zeit = f.heartbeat ? new Date(f.heartbeat * 1000).toLocaleTimeString() : "unbekannt";
+    const phase = f.phase_text || "Attribut-Analyse";
+    const status = j.status === "pausiert" ? "wartet kurz vor der automatischen Fortsetzung" : "läuft";
+    const seiten = `${zahl(f.state_rows || 0)} von ${zahl(f.state_limit || 0)} States in ${zahl(f.state_pages || 0)} Seiten`;
+    const entitaeten = `${zahl(f.entity_rows || 0)} von ${zahl(f.entity_limit || 0)} Entitäten`;
+    const gruppen = f.group_total ? ` · ${zahl(f.group_rows || 0)} von ${zahl(f.group_total)} Gruppen` : "";
+    const ausgabe = f.output_rows ? ` · ${zahl(f.output_rows)} Ergebniszeilen` : "";
+    const prozent = anteil == null ? "" : ` · ${anteil} %`;
+    const resume = f.resume_count ? ` · automatisch fortgesetzt ${zahl(f.resume_count)}×` : "";
+    const abbruch = j.status === "pausiert" ? "Pause abbrechen" : "Analyse abbrechen";
+    const balken = `<div class="balken"><i style="width:${anteil}%"></i></div>`;
+    imFenster = `<div><span class="spinner"></span><b>Attribut-Analyse ${status}</b> · ${esc(phase)}${prozent}</div>${balken}`;
+    box.innerHTML = `<div><span class="spinner"></span><b>Attribut-Analyse ${status}</b> seit ${dauerText(lief)}: ${esc(phase)}${prozent}</div>
+      ${balken}
+      <div class="sub">${seiten} · ${entitaeten}${gruppen}${ausgabe} · zuletzt aktualisiert ${esc(zeit)}${resume}
+      <button id="lAttributAbbruch" style="margin-left:8px">${abbruch}</button></div>`;
+    box.hidden = false;
+    $("#lAttributAbbruch").onclick = async () => {
+      if (await frage("Attribut-Analyse abbrechen", "Der aktuelle sichere Seiten-Checkpoint bleibt erhalten. Der Lauf wird nach der aktuellen Seite beendet und nicht automatisch wiederholt.", "Abbrechen"))
+        api("job/attribute/abbrechen", { method: "POST" }).catch(e => meldung("Abbruch", e.message));
+    };
   } else if (j) {
     const lief = Date.now() / 1000 - j.start;
     const dAna = +s.analyse?.analyse_dauer_s || 60, dAttr = +s.attribute?.analyse_dauer_s || 600;
@@ -2663,6 +2694,20 @@ function zeigeLauf(s) {
       <button id="lWeiter" style="margin-left:8px">Zur Wiederherstellung</button></div>${liest ? `<div class="balken"><i style="width:${100 * a.gelesen / a.bytes}%"></i></div>` : ""}`;
     box.hidden = false;
     $("#lWeiter").onclick = () => whDialog(S.wh?.ids || [...S.auswahlEnt].sort());
+  } else if (s.attribut_job && ["running", "paused", "aborted", "failed", "unreadable"].includes(s.attribut_job.status)) {
+    const f = s.attribut_job, fehl = f.status === "failed", unlesbar = f.status === "unreadable";
+    const text = unlesbar ? "Checkpoint ist nicht lesbar" : f.status === "aborted" ? "wurde abgebrochen" :
+      f.status === "paused" ? "wartet auf Fortsetzung" : fehl ? `ist fehlgeschlagen (${esc(f.error_code || "Fehler")})` :
+        "Checkpoint wartet auf Fortsetzung";
+    box.classList.toggle("fehlerbox", fehl);
+    box.innerHTML = `<div><b>Attribut-Analyse ${text}</b> · ${esc(f.phase_text || "")}
+      · ${zahl(f.state_rows || 0)} States in ${zahl(f.state_pages || 0)} Seiten
+      · Resume ${zahl(f.resume_count || 0)}×</div>
+      ${fehl || unlesbar ? `<div class="sub">Es wurde kein automatischer Wiederholungsversuch gestartet. Details im App-Protokoll.</div>` :
+        `<div class="sub">Der sichere Checkpoint bleibt erhalten. Fortsetzung ab dem letzten gespeicherten Schritt.</div>`}
+      ${unlesbar ? "" : `<button id="lAttributFortsetzen" style="margin-top:8px">${fehl ? "Attribut-Analyse neu starten" : "Attribut-Analyse fortsetzen"}</button>`}`;
+    box.hidden = false;
+    if (!unlesbar) $("#lAttributFortsetzen").onclick = () => starteJob("attribute");
   } else if (s.fehler) {
     box.classList.add("fehlerbox");
     box.innerHTML = `<div><b>Letzter Lauf fehlgeschlagen:</b> ${esc(s.fehler)}</div><div class="sub">Details im Protokoll der App. Mit „Analyse starten“ erneut versuchen.</div>`;
@@ -6305,7 +6350,7 @@ async function vorlaufNachladen() {
     const s = await api("status?vorlauf_warten=1");
     if (nr !== vorlaufNr || !s) return;      // inzwischen neuer angefordert
     if (S.status) S.status.vorlauf = s.vorlauf;
-    zeigeBanner(s.optionen || {}, s.pruefung, s.vorlauf);
+    zeigeBanner(s.optionen || {}, s.pruefung, s.vorlauf, s.datenbank);
   } catch (e) { /* die nächste Statusabfrage zeigt den Stand */ }
 }
 
@@ -7931,6 +7976,7 @@ function dashDiagramm(s) {
 // Platz je Tabelle: Daten und Indizes als gestapelter Balken, Maßstab = größte Tabelle; kleine Tabellen unter 1 MB zusammengefasst
 function dashPlatz(s, v) {
   const b = s.bytes || {}, vb = v?.bytes || {}, summe = t => t ? t.daten + t.indizes : 0;
+  const maria = s.datei?.geschaetzt === true;
   const gesamt = Object.values(b).reduce((a, t) => a + summe(t), 0);
   const gross = Object.keys(b).filter(n => summe(b[n]) >= 1e6).sort((a, c) => summe(b[c]) - summe(b[a]));
   const klein = Object.keys(b).filter(n => !gross.includes(n));
@@ -7944,7 +7990,8 @@ function dashPlatz(s, v) {
   let o = gross.map(n => {
     const idx = Object.entries(b[n].index || {}).sort((a, c) => c[1] - a[1]).map(([i, x]) => `${i}: ${mb(x)}`);
     return zeile(n, b[n], vb[n] ? summe(vb[n]) : null, D_ZWEIG[D_TAB_ZWEIG[n]] || D_ZWEIG.adm,
-      `${n}: Daten ${mb(b[n].daten)}` + (idx.length ? `\nIndizes:\n${idx.join("\n")}` : "\nkeine Indizes"));
+      `${n}: Daten ${mb(b[n].daten)}` + (maria ? `\nIndizes: ${mb(b[n].indizes)} (nicht einzeln aufgeschlüsselt)`
+        : idx.length ? `\nIndizes:\n${idx.join("\n")}` : "\nkeine Indizes"));
   }).join("");
   if (klein.length) {
     const t = klein.reduce((a, n) => ({ daten: a.daten + b[n].daten, indizes: a.indizes + b[n].indizes }), { daten: 0, indizes: 0 });
@@ -8063,12 +8110,13 @@ async function ladeDash() {
   const s = r.stand;
   if (!s) { ziele.forEach(z => z.innerHTML = `<div class="hinweisbox">Noch kein Stand erfasst. Die nächste Analyse (nachts oder über „Analyse starten“) liest den Aufbau der Datenbank ein.</div>`); return; }
   const v = r.vorher, dt = s.datei || {}, z = s.zeilen || {};
-  const datei = dt.seite * dt.seiten, frei = dt.seite * dt.frei;
+  const maria = dt.geschaetzt === true;
+  const datei = maria ? dt.bytes : dt.seite * dt.seiten, frei = maria ? dt.fragmentierung : dt.seite * dt.frei;
   const belegt = Object.values(s.bytes || {}).reduce((a, t) => a + t.daten + t.indizes, 0);
   const st = s.bytes?.states, stAnteil = st ? dProz(st.daten + st.indizes, belegt) : "–";
   $("#dashKopf").innerHTML = `
       <span>Stand <b>${I18N.zeit(new Date(s.zeit * 1000), { dateStyle: "medium", timeStyle: "short" })}</b></span>
-      <span>Datei <b>${gb(datei)}</b>, davon frei <b>${gb(frei)}</b></span>
+      <span>${maria ? "Tabellen gesamt" : "Datei"} <b>${gb(datei)}</b>, ${maria ? "InnoDB-Freiraum (geschätzt)" : "davon frei"} <b>${gb(frei)}</b></span>
       ${dt.ungenutzt != null ? `<span>Repack-Potenzial <b>${gb(frei + dt.ungenutzt)}</b></span>` : ""}
       <span>Zustände <b>${dMio(z.states)}</b></span>
       <span>Entitäten <b>${zahl(z.states_meta)}</b></span>`;
@@ -8088,7 +8136,7 @@ async function ladeDash() {
       </figure>`;
   $("#dpPlatz").innerHTML = `
       <h2>Wo der Platz liegt</h2>
-      <p class="d-sub">Größe je Tabelle, getrennt nach Nutzdaten (kräftig) und zugehörigen Indizes (blass), gemessen mit <code>dbstat</code>. Belegt sind ${gb(belegt)}; der Rest der Datei sind freie Seiten (${gb(frei)}).${v ? ` Veränderung gegenüber dem Stand vom ${datum(v.zeit)}.` : ""} Überfahren zeigt die einzelnen Indizes.</p>
+      <p class="d-sub">${maria ? "Tabellen- und Indexgrößen aus information_schema; DATA_FREE ist nur eine grobe InnoDB-Freiraum-Schätzung." : "Größe je Tabelle, getrennt nach Nutzdaten (kräftig) und zugehörigen Indizes (blass), gemessen mit dbstat."} Belegt sind ${gb(belegt)}${maria ? "" : `; der Rest der Datei sind freie Seiten (${gb(frei)})`}.${v ? ` Veränderung gegenüber dem Stand vom ${datum(v.zeit)}.` : ""} Überfahren zeigt die einzelnen Indizes.</p>
       <div class="d-balken">${dashPlatz(s, v)}</div>
       ${dashGroessen(r.zeilengroessen)}`;
   $("#dpTab").innerHTML = `

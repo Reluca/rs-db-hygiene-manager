@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS stand (tag INTEGER PRIMARY KEY, zeit REAL NOT NULL, d
 def _bytes(ha):
     """Platz je Tabelle aus dbstat: {tabelle: {daten, indizes, ungenutzt, index: {name: bytes}}} – Indizes ihrer Tabelle
     zugeordnet; ungenutzt = Lücken in den Seiten von Tabelle und Indizes, die erst ein Repack (VACUUM) freigibt."""
+    if ha.dialect == "mariadb":
+        return ha.sizes()
     zu = {n: t for n, t in ha.execute("SELECT name, tbl_name FROM sqlite_schema WHERE type IN ('table', 'index')")}
     out = {}
     for name, groesse, ungenutzt in ha.execute("SELECT name, SUM(pgsize), SUM(unused) FROM dbstat GROUP BY name"):
@@ -84,6 +86,8 @@ def _feldgroesse(c):
 def _spalten(ha, zeilen):
     """Geschätzte Bytes je angezeigter Spalte: {tabelle: {name: bytes}}; Stichprobe der jüngsten Zeilen × Zeilenzahl der Tabelle.
     Ohne Index; die Summe liegt knapp unter dem Platz der Tabelle (Datensatzköpfe, Seitenreste, Indizes fehlen)."""
+    if ha.dialect == "mariadb":
+        return {}
     out = {}
     for tab, (pk, felder) in SPALTEN.items():
         n = zeilen.get(tab)
@@ -106,6 +110,8 @@ def _spalten(ha, zeilen):
 
 def _planer(ha):
     """Zeilenzahl je Tabelle laut sqlite_stat1 (erste Zahl der Spalte stat); leer, wenn nie ANALYZE lief."""
+    if ha.dialect == "mariadb":
+        return {}
     try:
         zeilen = ha.execute("SELECT tbl, MAX(CAST(stat AS INTEGER)) FROM sqlite_stat1 GROUP BY tbl").fetchall()
     except sqlite3.Error:
@@ -123,7 +129,7 @@ def erfasse(ha, ziel_pfad, zeilen=None, extra=None, monate=None, tag=None):
     Liefert den Stand als dict."""
     start = time.time()
     zeilen = dict(zeilen or {})
-    vorhanden = {n for (n,) in ha.execute("SELECT name FROM sqlite_schema WHERE type = 'table'")}
+    vorhanden = ha.tables()
     for t in TABELLEN:
         if t in vorhanden and t not in zeilen:
             zeilen[t] = ha.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
@@ -140,7 +146,7 @@ def erfasse(ha, ziel_pfad, zeilen=None, extra=None, monate=None, tag=None):
     d["domains"] = sorted(domains.items(), key=lambda x: -x[1])
     d["event_typen"] = ha.execute(
         "SELECT t.event_type, COUNT(e.event_id) n FROM event_types t LEFT JOIN events e ON e.event_type_id = t.event_type_id "
-        "GROUP BY t.event_type_id ORDER BY n DESC").fetchall()
+        "GROUP BY t.event_type_id, t.event_type ORDER BY n DESC").fetchall()
     d["einheiten"] = ha.execute("SELECT COALESCE(unit_of_measurement, ''), COUNT(*) FROM statistics_meta GROUP BY 1 "
                                 "ORDER BY 2 DESC LIMIT 6").fetchall()
     d["mit_sum"] = ha.execute("SELECT COUNT(*) FROM statistics_meta WHERE has_sum").fetchone()[0]
@@ -166,11 +172,16 @@ def erfasse(ha, ziel_pfad, zeilen=None, extra=None, monate=None, tag=None):
         spalten = {}
     t_spalten = time.time() - t_spalten
 
-    seite = ha.execute("PRAGMA page_size").fetchone()[0]
-    datei = {"seite": seite, "seiten": ha.execute("PRAGMA page_count").fetchone()[0],
-             "frei": ha.execute("PRAGMA freelist_count").fetchone()[0]}
-    if groessen:
-        datei["ungenutzt"] = sum(t["ungenutzt"] for t in groessen.values())
+    if ha.dialect == "mariadb":
+        datei = {"bytes": sum(t["daten"] + t["indizes"] for t in groessen.values()),
+                 "fragmentierung": sum(t["fragmentierung"] for t in groessen.values()),
+                 "geschaetzt": True}
+    else:
+        seite = ha.execute("PRAGMA page_size").fetchone()[0]
+        datei = {"seite": seite, "seiten": ha.execute("PRAGMA page_count").fetchone()[0],
+                 "frei": ha.execute("PRAGMA freelist_count").fetchone()[0]}
+        if groessen:
+            datei["ungenutzt"] = sum(t["ungenutzt"] for t in groessen.values())
     jetzt = time.time()
     stand = {"zeit": jetzt, "zeilen": zeilen, "bytes": groessen, "spalten": spalten, "datei": datei, "zeitraum": zeitraum,
              "details": d, "planer": _planer(ha), "dauer_s": round(jetzt - start, 1), "dbstat_s": round(t_dbstat, 1), "spalten_s": round(t_spalten, 1)}

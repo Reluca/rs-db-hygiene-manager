@@ -31,6 +31,11 @@ def _bloecke(liste, n):
         yield liste[i:i + n]
 
 
+def _wiederhole_batch(db, operation):
+    retry = getattr(db, "retry", None)
+    return retry(operation) if retry else operation()
+
+
 def mit_kurzzeit(db, namen):
     """statistic_ids aus namen, die noch Zeilen in statistics_short_term haben (deren statistics_meta bleibt stehen)."""
     bekannt = {name: i for i, name in db.query("SELECT id, statistic_id FROM statistics_meta")}
@@ -38,7 +43,8 @@ def mit_kurzzeit(db, namen):
         f"SELECT 1 FROM statistics_short_term WHERE metadata_id = {int(bekannt[n])} LIMIT 1"))
 
 
-def loesche(db, tabelle, namen, grenze_ts=None, max_zeilen=100_000, nur_zaehlen=False, alle=False):
+def loesche(db, tabelle, namen, grenze_ts=None, max_zeilen=100_000, nur_zaehlen=False, alle=False, batch_size=BATCH,
+            nach_commit=None):
     """Löscht Zeilen älter als grenze_ts (oder alle) für die genannten statistic_ids bzw. event_types.
 
     Rückgabe: {vorher, geloescht, rest, unbekannt, event_data_geloescht, freie_data_ids}
@@ -48,7 +54,7 @@ def loesche(db, tabelle, namen, grenze_ts=None, max_zeilen=100_000, nur_zaehlen=
     if tabelle == "states_attribute":
         if alle or grenze_ts is None:
             raise KernFehler("states_attribute braucht grenze_ts und kein „alle“")
-        return kuerze_attribute(db, namen, grenze_ts, max_zeilen, nur_zaehlen)
+        return kuerze_attribute(db, namen, grenze_ts, max_zeilen, nur_zaehlen, batch_size, nach_commit)
     if not namen:
         raise KernFehler("keine statistic_ids bzw. event_types – ein Aufruf ohne Liste ist nicht erlaubt")
     if alle and tabelle == "events":
@@ -57,6 +63,8 @@ def loesche(db, tabelle, namen, grenze_ts=None, max_zeilen=100_000, nur_zaehlen=
         raise KernFehler("grenze_ts fehlt")
     if max_zeilen < 1:
         raise KernFehler("max_zeilen muss mindestens 1 sein")
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or not 1 <= batch_size <= 10_000:
+        raise KernFehler("batch_size muss eine ganze Zahl zwischen 1 und 10000 sein")
 
     if tabelle == "events":
         bekannt = {name: i for i, name in db.query("SELECT event_type_id, event_type FROM event_types")}
@@ -79,19 +87,45 @@ def loesche(db, tabelle, namen, grenze_ts=None, max_zeilen=100_000, nur_zaehlen=
 
     data_ids = set()
     while erg["geloescht"] < max_zeilen:
-        n = min(BATCH, max_zeilen - erg["geloescht"])
-        if tabelle == "events":
+        n = min(batch_size, max_zeilen - erg["geloescht"])
+        if getattr(db, "mariadb", False):
+            def batch():
+                if tabelle == "events":
+                    zeilen = db.query(f"SELECT event_id, data_id FROM events WHERE {bed} ORDER BY event_id LIMIT {int(n)}", par)
+                    if not zeilen:
+                        return None
+                    count = db.execute(f"DELETE FROM events WHERE event_id IN ({_ids_text(e for e, _d in zeilen)})")
+                else:
+                    zeilen = db.query(f"SELECT {pk} FROM {tabelle} WHERE {bed} ORDER BY {pk} LIMIT {int(n)}", par)
+                    if not zeilen:
+                        return None
+                    count = db.execute(f"DELETE FROM {tabelle} WHERE {pk} IN ({_ids_text(r[0] for r in zeilen)})")
+                db.commit()
+                return count, zeilen
+
+            ergebnis = _wiederhole_batch(db, batch)
+            if ergebnis is None:
+                break
+            k, zeilen = ergebnis
+            if tabelle == "events":
+                data_ids.update(d for _event_id, d in zeilen if d is not None)
+        elif tabelle == "events":
             zeilen = db.query(f"SELECT event_id, data_id FROM events WHERE {bed} LIMIT {int(n)}", par)
             if not zeilen:
                 break
             data_ids |= {d for _e, d in zeilen if d is not None}
             k = db.execute(f"DELETE FROM events WHERE event_id IN ({_ids_text(e for e, _d in zeilen)})")
+            if k:
+                db.commit()
         else:
             k = db.execute(f"DELETE FROM {tabelle} WHERE {pk} IN (SELECT {pk} FROM {tabelle} WHERE {bed} LIMIT {int(n)})", par)
+            if k:
+                db.commit()
         if not k:
             break
         erg["geloescht"] += k
-        db.commit()
+        if nach_commit and tabelle == "statistics_short_term":
+            nach_commit({"statistik_ids": ids})
 
     if data_ids:
         # event_data wird von mehreren Events geteilt: nur löschen, was kein Event mehr benutzt
@@ -101,8 +135,20 @@ def loesche(db, tabelle, namen, grenze_ts=None, max_zeilen=100_000, nur_zaehlen=
             benutzt |= {d for (d,) in db.query(f"SELECT DISTINCT data_id FROM events WHERE data_id IN ({_ids_text(teil)})")}
         frei = sorted(data_ids - benutzt)
         for teil in _bloecke(frei, IN_CHUNK):
-            erg["event_data_geloescht"] += db.execute(f"DELETE FROM event_data WHERE data_id IN ({_ids_text(teil)})")
-        db.commit()
+            if getattr(db, "mariadb", False):
+                def cleanup():
+                    count = db.execute(f"DELETE FROM event_data WHERE data_id IN ({_ids_text(teil)})")
+                    db.commit()
+                    return count
+                erg["event_data_geloescht"] += _wiederhole_batch(db, cleanup)
+                if nach_commit:
+                    nach_commit({"freie_data_ids": teil})
+            else:
+                erg["event_data_geloescht"] += db.execute(f"DELETE FROM event_data WHERE data_id IN ({_ids_text(teil)})")
+        if frei and not getattr(db, "mariadb", False):
+            db.commit()
+            if nach_commit:
+                nach_commit({"freie_data_ids": frei})
         erg["freie_data_ids"] = frei
     erg["rest"] = erg["vorher"] - erg["geloescht"]
     return erg
@@ -122,7 +168,7 @@ def _wegfallende_attr(db, bed, par):
     return frei
 
 
-def kuerze_attribute(db, namen, grenze_ts, max_zeilen=100_000, nur_zaehlen=False):
+def kuerze_attribute(db, namen, grenze_ts, max_zeilen=100_000, nur_zaehlen=False, batch_size=BATCH, nach_commit=None):
     """Attribute alter States abtrennen. Bei den genannten Entitäten (entity_id) wird für States mit
     last_updated_ts < grenze_ts der Verweis states.attributes_id auf NULL gesetzt; die States (Werte, Zeiten) bleiben.
     Der jeweils neueste State jeder Entität behält seine Attribute. Danach werden die state_attributes-Zeilen gelöscht,
@@ -138,6 +184,8 @@ def kuerze_attribute(db, namen, grenze_ts, max_zeilen=100_000, nur_zaehlen=False
         raise KernFehler("keine entity_ids – ein Aufruf ohne Liste ist nicht erlaubt")
     if max_zeilen < 1:
         raise KernFehler("max_zeilen muss mindestens 1 sein")
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or not 1 <= batch_size <= 10_000:
+        raise KernFehler("batch_size muss eine ganze Zahl zwischen 1 und 10000 sein")
     bekannt = {e: m for e, m in db.query("SELECT entity_id, metadata_id FROM states_meta")}
     unbekannt = sorted(n for n in set(namen) if n not in bekannt)
     mids = sorted({bekannt[n] for n in namen if n in bekannt})
@@ -164,16 +212,31 @@ def kuerze_attribute(db, namen, grenze_ts, max_zeilen=100_000, nur_zaehlen=False
     attr_ids = set()
     for b in teile:
         while erg["geloescht"] < max_zeilen:
-            n = min(BATCH, max_zeilen - erg["geloescht"])
-            zeilen = db.query(f"SELECT state_id, attributes_id FROM states WHERE {b} LIMIT {int(n)}", par)
-            if not zeilen:
-                break
-            attr_ids |= {a for _s, a in zeilen}
-            k = db.execute(f"UPDATE states SET attributes_id = NULL WHERE state_id IN ({_ids_text(s for s, _a in zeilen)})")
+            n = min(batch_size, max_zeilen - erg["geloescht"])
+            if getattr(db, "mariadb", False):
+                def batch():
+                    zeilen = db.query(f"SELECT state_id, attributes_id FROM states WHERE {b} ORDER BY state_id LIMIT {int(n)}", par)
+                    if not zeilen:
+                        return None
+                    count = db.execute(f"UPDATE states SET attributes_id = NULL WHERE state_id IN ({_ids_text(s for s, _a in zeilen)})")
+                    db.commit()
+                    return count, zeilen
+                ergebnis = _wiederhole_batch(db, batch)
+                if ergebnis is None:
+                    break
+                k, zeilen = ergebnis
+                attr_ids.update(a for _state_id, a in zeilen)
+            else:
+                zeilen = db.query(f"SELECT state_id, attributes_id FROM states WHERE {b} LIMIT {int(n)}", par)
+                if not zeilen:
+                    break
+                attr_ids |= {a for _s, a in zeilen}
+                k = db.execute(f"UPDATE states SET attributes_id = NULL WHERE state_id IN ({_ids_text(s for s, _a in zeilen)})")
+                if k:
+                    db.commit()
             if not k:
                 break
             erg["geloescht"] += k
-            db.commit()
 
     if attr_ids:
         # Attribute werden von vielen States geteilt: nur löschen, was kein State mehr benutzt
@@ -183,8 +246,20 @@ def kuerze_attribute(db, namen, grenze_ts, max_zeilen=100_000, nur_zaehlen=False
             benutzt |= {a for (a,) in db.query(f"SELECT DISTINCT attributes_id FROM states WHERE attributes_id IN ({_ids_text(teil)})")}
         frei = sorted(attr_ids - benutzt)
         for teil in _bloecke(frei, IN_CHUNK):
-            erg["attr_zeilen_geloescht"] += db.execute(f"DELETE FROM state_attributes WHERE attributes_id IN ({_ids_text(teil)})")
-        db.commit()
+            if getattr(db, "mariadb", False):
+                def cleanup():
+                    count = db.execute(f"DELETE FROM state_attributes WHERE attributes_id IN ({_ids_text(teil)})")
+                    db.commit()
+                    return count
+                erg["attr_zeilen_geloescht"] += _wiederhole_batch(db, cleanup)
+                if nach_commit:
+                    nach_commit({"freie_attr_ids": teil})
+            else:
+                erg["attr_zeilen_geloescht"] += db.execute(f"DELETE FROM state_attributes WHERE attributes_id IN ({_ids_text(teil)})")
+        if frei and not getattr(db, "mariadb", False):
+            db.commit()
+            if nach_commit:
+                nach_commit({"freie_attr_ids": frei})
         erg["freie_attr_ids"] = frei
     erg["rest"] = erg["vorher"] - erg["geloescht"]
     return erg

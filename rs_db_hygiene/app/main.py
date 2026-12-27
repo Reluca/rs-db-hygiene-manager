@@ -16,6 +16,7 @@ import logging
 import os
 import re
 import shutil
+import sqlite3
 import threading
 import time
 
@@ -29,6 +30,7 @@ import bericht
 import bericht_mail
 import bestand
 import bytewerte
+import datenbank
 import db_pruefung
 import eventsplit
 import herkunft
@@ -84,7 +86,7 @@ INGRESS_IP = "172.30.32.2"
 def optionen():
     try:
         with open(OPTIONEN_PFAD, encoding="utf-8") as f:
-            return json.load(f)
+            return datenbank.public_options(json.load(f))
     except OSError:
         return {}
 
@@ -98,6 +100,7 @@ class Zustand:
         self._vl_cache = {}        # Prognose-Verlauf (Popup an den DB-Größe-Kacheln)
         self._hist = (None, None)  # (Stunde, bisherige DB-Größe)
         self.lauf = None           # laufender Löschlauf (loeschen.Lauf)
+        self.attribut_abbruch = threading.Event()
         # Backup als Quelle der Wiederherstellung: status leer | liest | bereit | fehler, dazu backup {name, datum}, start, gelesen, bytes, zeit
         self.auszug = {"status": "leer"}
         self.auszug_task = None    # laufendes Lesen; ohne Verweis dürfte Python den Task vorzeitig verwerfen
@@ -168,7 +171,7 @@ class Zustand:
         stunde = int(time.time() // 3600)
         if self._hist[0] != stunde:
             try:
-                h = analyse.historie_groesse(optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db"),
+                h = analyse.historie_groesse(_db_pfad(),
                                              f"{HA_CONFIG}/.storage/core.entity_registry")
             except Exception as e:  # noqa: BLE001 – ohne Historie zeigt das Chart nur die Prognose
                 _LOG.exception("Historie der DB-Größe nicht lesbar")
@@ -199,7 +202,7 @@ def _analyse_sync():
     except Exception:  # noqa: BLE001 – die Prüfung darf die Analyse nicht verhindern
         _LOG.exception("Prüfung der Recorder-Einrichtung fehlgeschlagen")
     opt = optionen()
-    db = opt.get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
+    db = _db_pfad()
     pkd = _pkd_wirksam()
     reg, gel = analyse.lies_registry(f"{HA_CONFIG}/.storage/core.entity_registry")
     try:
@@ -252,9 +255,11 @@ def _cache_info():
         return None
 
 
-def _attribut_sync():
-    db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
-    erg = analyse.attribut_analyse(db, ATTR)
+def _attribut_sync(budget_s=None, mode="attribute", abbruch_event=None):
+    db = _db_pfad()
+    erg = analyse.attribut_analyse(db, ATTR, budget_s=budget_s, mode=mode, abbruch_event=abbruch_event)
+    if erg.get("status") != "complete":
+        return erg
     try:   # Die Attributzeilen im heutigen Bestand mit dem frischen Stand nachziehen
         bestand.attribute_nachtragen(BESTAND, CACHE, ATTR, analyse.lokaler_tag(time.time()))
     except Exception:  # noqa: BLE001 – Zusatzstatistik
@@ -274,6 +279,8 @@ def _beide_sync():
 
 
 HERZSCHLAG_S = 30
+ATTR_BUDGET_S = analyse.ATTR_BUDGET_S
+ATTR_PAUSE_S = 2
 
 
 async def _herzschlag(art):
@@ -286,8 +293,10 @@ async def _herzschlag(art):
         if art == "beide":
             teil = " – Schritt 2/2 Attribut-Analyse" if (Z.job or {}).get("schritt") == "attribute" else " – Schritt 1/2 Analyse"
         if f.get("art") == "attribute":
-            n, erw = f.get("zeilen") or 0, f.get("erwartet")
-            mehr = f"{f.get('schritt', '')}: {loeschen.zahl_text(n)} Zuordnungen" + (f" von ca. {loeschen.zahl_text(erw)} ({min(99, 100 * n // erw)} %)" if erw else "")
+            n, limit = f.get("zeilen") or 0, f.get("limit") or 0
+            mehr = f"{f.get('schritt', '')}: {loeschen.zahl_text(n)} States in {loeschen.zahl_text(f.get('seiten') or 0)} Seiten"
+            if limit:
+                mehr += f" ({min(99, 100 * (f.get('cursor') or 0) // limit)} %)"
         elif f.get("schritt"):
             mehr = f"Schritt {f.get('nr')}/{f.get('von')} {f.get('schritt')}"
         else:
@@ -298,19 +307,55 @@ async def _herzschlag(art):
 async def starte_job(art, fn=None, zusatz=None, danach=None):
     if Z.job:
         return False
+    Z.attribut_abbruch.clear()
     Z.job = {"art": art, "start": time.time(), **(zusatz or {})}
+
+    async def attribut_lauf(mode):
+        while True:
+            ergebnis = await asyncio.to_thread(
+                _attribut_sync, ATTR_BUDGET_S, mode, Z.attribut_abbruch)
+            if ergebnis.get("status") != "paused":
+                return ergebnis
+            checkpoint = await asyncio.to_thread(analyse.attribut_status, ATTR)
+            if Z.job:
+                Z.job.update(status="pausiert", fortschritt=checkpoint)
+            bis = time.monotonic() + ATTR_PAUSE_S
+            while time.monotonic() < bis and not Z.attribut_abbruch.is_set():
+                await asyncio.sleep(min(0.2, bis - time.monotonic()))
+            if Z.attribut_abbruch.is_set():
+                await asyncio.to_thread(analyse.attribut_abbrechen, ATTR)
+                return {"status": "aborted", "resume_count": (checkpoint or {}).get("resume_count", 0)}
+            if Z.job:
+                Z.job.update(status="running", automatisch_fortgesetzt=True, fortschritt=checkpoint)
 
     async def lauf():
         herz = asyncio.create_task(_herzschlag(art)) if art in ("analyse", "attribute", "beide") else None
         try:
-            ergebnis = await asyncio.to_thread(fn or {"analyse": _analyse_sync, "attribute": _attribut_sync, "beide": _beide_sync}[art])
+            if fn:
+                ergebnis = await asyncio.to_thread(fn)
+            elif art == "attribute":
+                ergebnis = await attribut_lauf("attribute")
+            elif art == "beide":
+                _LOG.info("Analyse und Attribut-Analyse: Schritt 1/2 Analyse")
+                ana = await asyncio.to_thread(_analyse_sync)
+                if Z.job is not None:
+                    Z.job.update(schritt="attribute", schritt_start=time.time())
+                _LOG.info("Analyse und Attribut-Analyse: Schritt 2/2 Attribut-Analyse")
+                ergebnis = {"analyse": ana, "attribute": await attribut_lauf("beide")}
+            else:
+                ergebnis = await asyncio.to_thread(
+                    {"analyse": _analyse_sync, "attribute": _attribut_sync, "beide": _beide_sync}[art])
             Z.letzter_job = {"art": art, "ende": time.time(), "ok": True, "ergebnis": ergebnis}
             Z.letzter_fehler = None
-            if art in ("analyse", "attribute", "beide"):         # Statusbericht im Hintergrund vorberechnen
+            if art in ("analyse", "attribute", "beide") and ergebnis.get("status") != "aborted":
                 _bericht_vorberechnen()
         except Exception as e:  # noqa: BLE001 – Fehler in der GUI anzeigen
-            _LOG.exception("Job %s fehlgeschlagen", art)
-            Z.letzter_fehler = f"{JOBNAMEN.get(art, art)}: {e}"
+            if art == "attribute" or (art == "beide" and (Z.job or {}).get("schritt") == "attribute"):
+                _LOG.error("Attribut-Analyse fehlgeschlagen (%s)", type(e).__name__)
+                Z.letzter_fehler = "Attribut-Analyse fehlgeschlagen. Details stehen im App-Protokoll."
+            else:
+                _LOG.exception("Job %s fehlgeschlagen", art)
+                Z.letzter_fehler = f"{JOBNAMEN.get(art, art)}: {e}"
             Z.letzter_job = {"art": art, "ende": time.time(), "ok": False, "schaden": isinstance(e, db_pruefung.DbSchaden)}
         finally:
             if herz:
@@ -453,11 +498,23 @@ async def status(request):
         con = sqlite3.connect(f"file:{ATTR}?mode=ro", uri=True)
         attr = dict(con.execute("SELECT schluessel, wert FROM info"))
         con.close()
+    try:
+        attribute_job = await asyncio.to_thread(analyse.attribut_status, ATTR)
+    except (OSError, sqlite3.Error) as error:
+        _LOG.error("Checkpoint der Attribut-Analyse nicht lesbar (%s)", type(error).__name__)
+        attribute_job = {"status": "unreadable", "phase_text": "Checkpoint nicht lesbar",
+                         "error_code": type(error).__name__, "resumable": False}
+    job = copy.deepcopy(Z.job)
+    if job and job.get("art") in ("attribute", "beide") and (
+            job.get("art") == "attribute" or job.get("schritt") == "attribute"):
+        job["fortschritt"] = attribute_job
     await asyncio.to_thread(_integration_abfragen)
     integration = {"da": _INTEGRATION["da"], "exakt": _INTEGRATION["exakt"],      # Chips in der Oberfläche
                    "version": _INTEGRATION["version"] if time.time() - _INTEGRATION["version_zeit"] < 300 else None}
-    return web.json_response({"job": Z.job, "letzter_job": Z.letzter_job, "fehler": Z.letzter_fehler, "auszug": Z.auszug,
-                              "analyse": info, "attribute": attr, "optionen": optionen(), "integration": integration,
+    return web.json_response({"job": job, "attribut_job": attribute_job,
+                              "letzter_job": Z.letzter_job, "fehler": Z.letzter_fehler, "auszug": Z.auszug,
+                              "analyse": info, "attribute": attr, "optionen": optionen(), "datenbank": datenbank.konfiguration_status(),
+                              "integration": integration,
                               "regeln_geaendert": Z.mtime(REGELN), "app": APP,
                               "pruefung": await asyncio.to_thread(pkd_pruefung),
                               # Banner „Löschgrenze erreicht bald alte Daten“: ?vorlauf_warten=1 nach dem
@@ -654,6 +711,14 @@ async def job_starten(request):
     return web.json_response({"gestartet": True, "job": Z.job}, status=202)
 
 
+async def attribut_abbrechen(request):
+    if not Z.job or Z.job.get("art") not in ("attribute", "beide") or (
+            Z.job.get("art") == "beide" and Z.job.get("schritt") != "attribute"):
+        return web.json_response({"abgebrochen": False, "fehler": "Keine Attribut-Analyse läuft"}, status=409)
+    Z.attribut_abbruch.set()
+    return web.json_response({"abgebrochen": True, "status": "wird nach der aktuellen Seite beendet"})
+
+
 async def probelauf_summe(request):
     ziel, vm = _parameter(request)
     r = await asyncio.to_thread(Z.probelauf, ziel, vm)
@@ -733,7 +798,7 @@ async def werte_lesen(request):
         tage = max(0, min(3660, int(q.get("tage", "90"))))
     except ValueError:
         return web.json_response({"fehler": "tage als Zahl angeben"}, status=400)
-    db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
+    db = _db_pfad()
     try:
         return web.json_response(await asyncio.to_thread(werte.lies, db, q["entity"], tage))
     except Exception as e:  # noqa: BLE001 – HA-DB nicht lesbar (z. B. im Testcontainer ohne Datenbank)
@@ -747,7 +812,7 @@ async def events_aufschluesselung(request):
     q = request.query
     if not q.get("typ"):
         return web.json_response({"typen": eventsplit.unterstuetzt()})
-    db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
+    db = _db_pfad()
     try:
         return web.json_response(await asyncio.to_thread(eventsplit.lies, db, q["typ"], q.get("schluessel") or None))
     except ValueError as e:
@@ -1812,7 +1877,7 @@ def _auszug_lesen(auftrag, backup, schluessel, bisher):
 def _wh_oeffne(art):
     """Quelle öffnen: „live“ = laufende Datenbank, „backup“ = aus Backup oder Datei geholte."""
     if art == "live":
-        return analyse.oeffne_ha_db(optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db"))
+        return analyse.oeffne_ha_db(_db_pfad())
     if Z.auszug["status"] != "bereit":
         raise wh.QuelleFehler("Die gelesene Datenbank ist nicht mehr da. Bitte lies die Importquelle noch einmal.")
     Z.auszug["zeit"] = time.time()
@@ -2023,7 +2088,7 @@ async def _wh_job(lauf):
 
 
 def _db_pfad():
-    return optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
+    return datenbank.ziel(optionen())
 
 
 def _pruefe_db(abbruch):
@@ -2202,7 +2267,7 @@ def _sperre_meta(ktx):
 
 
 async def _starte_lauf(p, ausgeloest):
-    db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
+    db = _db_pfad()
     lauf = loeschen.Lauf(p, db, LAEUFE, os.environ.get("SUPERVISOR_TOKEN"), ausgeloest, attr_pfad=ATTR, cache_pfad=CACHE,
                          in_ha=lambda token: loeschen.entitaeten_in_ha(token, ENTITY_REGISTRY), db_pruefung=_pruefe_db)
 
@@ -2295,8 +2360,8 @@ async def auto_status(request):
     p = await _auto_plan()
     uhr("Plan (Zwischenspeicher)")
     info = _info(CACHE)
-    db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
-    db_bytes = await asyncio.to_thread(analyse.db_belegt_bytes, db) if os.path.exists(db) else None
+    db = _db_pfad()
+    db_bytes = await asyncio.to_thread(analyse.db_belegt_bytes, db) if db == "mariadb" or os.path.exists(db) else None
     _BERICHT["db"] = (time.time(), db_bytes)       # Der Statusbericht nimmt diesen Wert, statt selbst zu messen
     await _bericht_zaehler_async()
     laeufe = await asyncio.to_thread(loeschen.protokolle, LAEUFE, 1, Z.lauf.start if Z.lauf else None)
@@ -2422,8 +2487,8 @@ async def _db_bytes_bericht():
     zeit, wert = _BERICHT["db"]
     if wert is not None and time.time() - zeit < DB_BYTES_ALTER_S:
         return wert
-    db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
-    return await asyncio.to_thread(analyse.db_belegt_bytes, db) if os.path.exists(db) else None
+    db = _db_pfad()
+    return await asyncio.to_thread(analyse.db_belegt_bytes, db) if db == "mariadb" or os.path.exists(db) else None
 
 
 def _vergleich_laden(zeitraum, monate=None):
@@ -2810,7 +2875,7 @@ def _ha_version():
 
 def _schema_befund():
     """{"schema", "quelle", "eigene_freigabe", "integration", "befund"} – befund None heißt: Löschen erlaubt."""
-    db = optionen().get("db_pfad", f"{HA_CONFIG}/home-assistant_v2.db")
+    db = _db_pfad()
     k = kompat.lade(HA_CONFIG)
     schema = kompat.schema_der_db(db)
     frisch = time.time() - _INTEGRATION["version_zeit"] < INTEGRATION_FRISCH_S
@@ -2930,6 +2995,16 @@ async def beim_start(app):
         await asyncio.to_thread(_app_info)
     if os.environ.get("SUPERVISOR_TOKEN"):   # nur im Add-on: bei HA anmelden (Discovery)
         app["discovery"] = asyncio.create_task(asyncio.to_thread(automatik.melde_discovery, SCHLUESSEL["wert"]))
+    try:
+        if await asyncio.to_thread(analyse.attribut_resume_verfuegbar, _db_pfad(), ATTR):
+            checkpoint = await asyncio.to_thread(analyse.attribut_status, ATTR)
+            _LOG.info("Unterbrochene Attribut-Analyse wird ab Checkpoint fortgesetzt (Resume %d)",
+                      (checkpoint or {}).get("resume_count", 0) + 1)
+            nachholen = _cache_version() < analyse.CACHE_VERSION or not os.path.exists(STRUKTUR)
+            await starte_job("attribute", zusatz={"automatisch_fortgesetzt": True, "schritt": "attribute"},
+                             danach=(lambda: starte_job("analyse")) if nachholen else None)
+    except Exception as error:  # noqa: BLE001 – ein unlesbarer Checkpoint darf den App-Start nicht verhindern
+        _LOG.error("Checkpoint der Attribut-Analyse nicht lesbar (%s)", type(error).__name__)
     app["nachtlauf"] = asyncio.create_task(nachtlauf())
 
 
@@ -2942,6 +3017,7 @@ def erstelle_app():
         web.get("/api/sprache", sprache_lesen),
         web.get("/api/status", status),
         web.post("/api/job/{art}", job_starten),
+        web.post("/api/job/attribute/abbrechen", attribut_abbrechen),
         web.get("/api/probelauf", probelauf_summe),
         web.get("/api/prognose_verlauf", prognose_verlauf),
         web.get("/api/zuwachs", zuwachs_tage),
