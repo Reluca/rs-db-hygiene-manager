@@ -1,4 +1,40 @@
 configuration:
+  db_typ:
+    name: Recorder-Datenbank
+    description: Auto erkennt SQLite oder MariaDB aus der Home-Assistant-Recorder-Konfiguration. Bei nicht lesbarer oder mehrdeutiger Konfiguration die Werte manuell eintragen; SQLite bleibt der sichere Rückfall.
+  db_host:
+    name: MariaDB-Host
+    description: Hostname oder IP der Recorder-MariaDB; leer übernimmt den erkannten Vorschlag.
+  db_port:
+    name: MariaDB-Port
+    description: Port der Recorder-MariaDB, normalerweise 3306.
+  db_name:
+    name: MariaDB-Datenbank
+    description: Name der Datenbank, die Home Assistant für den Recorder verwendet.
+  db_benutzer:
+    name: MariaDB-Benutzer
+    description: Recorder-Benutzername; wird nur verwendet, wenn kein separater Analyse-Benutzer eingetragen ist.
+  db_passwort:
+    name: MariaDB-Passwort
+    description: Recorder-Passwort. Passwörter werden nicht in Statusmeldungen oder Protokolle aufgenommen.
+  db_socket:
+    name: MariaDB-Socket
+    description: Optionaler Unix-Socket-Pfad statt Host und Port; leer für TCP.
+  db_tls:
+    name: MariaDB-TLS
+    description: TLS für eine TCP-Verbindung verwenden.
+  db_tls_ca:
+    name: MariaDB-TLS-CA
+    description: Optionaler Pfad zum CA-Zertifikat; aktiviert TLS mit Zertifikats- und Hostnamenprüfung.
+  db_analyse_benutzer:
+    name: Separater MariaDB-Lese-Benutzer
+    description: Optionaler Nur-Lese-Benutzer für die Analyse. Benötigt SELECT-Rechte auf den Recorder-Tabellen.
+  db_analyse_passwort:
+    name: Passwort des MariaDB-Lese-Benutzers
+    description: Passwort des separaten Nur-Lese-Benutzers; wird nicht in Statusmeldungen oder Protokolle aufgenommen.
+  mariadb_batch_size:
+    name: MariaDB-Löschpaketgröße
+    description: Zeilen pro Recorder-Löschpaket, 100 bis 10000. Kleinere Pakete halten einzelne Sperren kürzer.
   db_pfad:
     name: Pfad der Recorder-Datenbank
     description: Wird nur lesend geöffnet.

@@ -20,7 +20,7 @@ The repository consists of two parts that share one version number:
 
 Quality: the integration meets the requirements of the **Bronze** tier of the Home Assistant [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/). This is our own assessment against the published criteria, not an official rating by Home Assistant; the status of every rule is listed in [`quality_scale.yaml`](custom_components/rs_db_hygiene/quality_scale.yaml).
 
-Requirements: Home Assistant OS or Supervised 2026.10 or later (the app needs the Supervisor, so Home Assistant Container and Core installations cannot run it), recorder with SQLite, 64-bit system (`amd64` or `aarch64`, for example a Raspberry Pi 4/5 with 64-bit Home Assistant OS, Home Assistant Green/Yellow or an Apple Silicon Mac running Home Assistant OS in a VM). See [Hardware](#hardware) for small devices.
+Requirements: Home Assistant OS or Supervised 2026.10 or later (the app needs the Supervisor, so Home Assistant Container and Core installations cannot run it), a Recorder database using SQLite or MariaDB, and a 64-bit system (`amd64` or `aarch64`, for example a Raspberry Pi 4/5 with 64-bit Home Assistant OS, Home Assistant Green/Yellow or an Apple Silicon Mac running Home Assistant OS in a VM). See [Hardware](#hardware) for small devices.
 
 Languages: the app, the status report and the integration are available in German and English. The app follows the language of your Home Assistant user profile, the status report the system language of Home Assistant (or the field `sprache`).
 
@@ -119,6 +119,28 @@ Let the Hygiene Manager analyse the Home Assistant database → review the resul
 Create an automation in HA that starts a deletion run through the RS DB Hygiene integration (action `rs_db_hygiene.loeschlauf_starten`) → done.
 
 Data is only deleted if “Deletion enabled” (the main switch; German: „Löschen freigegeben“) is switched on in the app configuration; for control by an automation, “Automation enabled” („Automatik freigegeben“) must be switched on as well.
+
+## Recorder database setup (SQLite and MariaDB)
+
+Open **Settings → Apps → RS DB Hygiene Manager → Configuration**. The `db_typ` option defaults to `auto`: the app reads `recorder.db_url` from `/homeassistant/configuration.yaml` (including Recorder settings in Home Assistant packages) and supports `!include` and `!secret` values. When MariaDB is detected, the app shows the detected non-secret connection target as a setup suggestion; all values remain manually overridable in the app configuration. If the configuration cannot be read, a secret cannot be resolved, or multiple Recorder URLs conflict, the app stays on the existing SQLite defaults and displays a manual-setup warning. The normal SQLite database path and all existing SQLite defaults remain unchanged.
+
+Choose `sqlite` or `mariadb` in `db_typ` to override detection. Non-empty `db_host`, `db_port`, `db_name`, `db_benutzer`, `db_passwort`, `db_socket`, `db_tls` and `db_tls_ca` values override detected connection values; `db_port` defaults to 3306. Use `db_analyse_benutzer` and `db_analyse_passwort` for a separate analysis account. Leave fields blank to use the detected Recorder setting. The `db_pfad` option remains the SQLite path override.
+
+Before every sharp deletion run, the app tests the connection, Recorder schema and required `SELECT` privileges; a failed or incomplete check prevents deletion. Analysis and dry-runs remain read-only. The MariaDB connection is read-only; all deletions still run through Home Assistant's Recorder queue, not direct SQL from the app. The Recorder integration verifies that database, server ID, host and port match the database used for analysis before accepting a MariaDB deletion.
+
+**MariaDB privileges:** grant the analysis account `SELECT` on the Home Assistant Recorder database (including `information_schema` visibility for that schema). It does not need `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `LOCK TABLES` or `PROCESS`. The Home Assistant Recorder's own configured MariaDB account remains responsible for writes. For least privilege, use a separate read-only user in `db_analyse_benutzer` / `db_analyse_passwort`.
+
+MariaDB table and index sizes, InnoDB free-space estimates and the exact row counts from analysis are shown separately; `information_schema.TABLES.TABLE_ROWS` and `DATA_FREE` are estimates, not exact fragmentation measurements. MariaDB deletion batches default to 1,000 rows and can be adjusted with `mariadb_batch_size` (100–10,000). The Recorder queue serializes batches, uses a short lock-wait timeout and retries deadlocks / lock-wait timeouts with bounded backoff.
+
+**Maintenance is backend-specific:** SQLite `VACUUM` repack remains SQLite-only. The app does not run MariaDB `OPTIMIZE TABLE` or other table-rebuild operations; the displayed InnoDB free-space figure is diagnostic only. A table rebuild can hold locks for a long time and require substantial temporary disk space. If you choose to run one manually, first make and verify a backup, check free disk space and schedule downtime. Keep MariaDB's own maintenance and Home Assistant Recorder purge settings separate from SQLite repack automations.
+
+### Long attribute analysis: progress and resume
+
+The attribute analysis reads Recorder data in bounded pages of 2,000 states; MariaDB page queries are capped at five seconds. The status display reports its current phase, processed pages and rows, entity/group counts, elapsed time, last checkpoint heartbeat and automatic-resume count; it continues to update after a browser reload. Each page and its cursor are committed together.
+
+The private checkpoint and intermediate aggregates are stored in `/data/attribute.db.resume.db`, next to the existing attribute cache. They contain aggregate counts, numeric Recorder identifiers, cursors and a one-way fingerprint of the selected database target, but no connection credentials, raw state values or SQL error messages. A changed database target prevents resuming the old checkpoint.
+
+After each three-minute work period the app pauses briefly, then continues automatically. On app restart an interrupted active checkpoint resumes from its last committed page. A user-requested stop retains the checkpoint but is not automatically resumed; use **Resume attribute analysis** in the status panel to continue it. SQL or schema errors are reported as failures and are not retried automatically; a failed run must be explicitly restarted. This bounded behavior avoids endless retries on persistent database errors and leaves the Recorder database read-only throughout.
 
 ## Recommended setup
 
@@ -236,7 +258,7 @@ Rows already deleted from the recorder database cannot be restored by removing t
 ## Notes
 
 - Deletion runs are only possible with the main switch enabled in the app configuration. Without it, the app deletes nothing.
-- The value `purge_keep_days` in `configuration.yaml` determines the maximum retention time of states and 5-minute values in the database. If you switch off `auto_purge`, the manager or an automation takes over managing HA's SQLite data.
+- The value `purge_keep_days` in `configuration.yaml` determines the maximum retention time of states and 5-minute values in the database. If you switch off `auto_purge`, the manager or an automation takes over managing the Recorder data.
 
 ## Hardware
 
@@ -244,7 +266,7 @@ The app runs on `amd64` and `aarch64` (64-bit ARM). 32-bit systems (`armv7`, `ar
 
 Whether a small device is up to the job is your decision. Points to consider:
 
-- Analysis, deletion runs and the repack read and write large parts of the recorder database. On a Raspberry Pi with an SD card and 1–4 GB RAM this can take much longer than on an x86 machine and slow down Home Assistant while it runs.
+- Analysis and deletion runs read and write large parts of the Recorder database. On a Raspberry Pi with an SD card and 1–4 GB RAM this can take much longer than on an x86 machine and slow down Home Assistant while it runs.
 - A repack (`recorder.purge` with `repack: true`) needs free disk space of about the size of the database.
 - With a large database, start with smaller limits per run (`loeschen_max_zeilen`, `loeschen_max_zeilen_b`, `loeschen_max_zeilen_attr`) and schedule runs at night.
 

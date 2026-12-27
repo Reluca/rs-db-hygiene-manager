@@ -15,6 +15,7 @@ from typing import Callable
 
 import analyse
 import bericht
+import datenbank
 
 _LOG = logging.getLogger("db_pruefung")
 
@@ -57,6 +58,18 @@ def befund(con: sqlite3.Connection, tabellen: tuple[str, ...] = (), abbruch: Cal
 
 def pruefe(db: str, merker: str, abbruch: Callable[[], bool] = lambda: False) -> None:
     """Vor jedem Lauf, der die HA-Datenbank ändert. Nach einem guten Ergebnis erst wieder in GUELTIG_S oder bei einer neuen Datei."""
+    if db == "mariadb":
+        if abbruch():
+            raise Abgebrochen
+        status = datenbank.verbindungsstatus(db)
+        if not status["ok"]:
+            fehlend = ", ".join(status["fehlende_tabellen"] + status["fehlende_leserechte"]) or "Recorder-Schema"
+            raise DbSchaden("MariaDB-Verbindung oder Recorder-Leserechte sind nicht vollständig geprüft. "
+                            f"Fehlend: {fehlend}. Es wurden keine Recorder-Daten geändert.")
+        if abbruch():
+            raise Abgebrochen
+        _LOG.info("MariaDB-Verbindung, Recorder-Schema und SELECT-Rechte geprüft (Schema %s).", status["schema"])
+        return
     datei, jetzt = os.stat(db).st_ino, time.time()
     try:
         with open(merker, encoding="utf-8") as f:

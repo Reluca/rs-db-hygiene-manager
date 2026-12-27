@@ -1,4 +1,40 @@
 configuration:
+  db_typ:
+    name: Recorder database
+    description: Auto detects SQLite or MariaDB from Home Assistant's Recorder configuration. If it cannot be read or is ambiguous, enter the values manually; SQLite remains the safe fallback.
+  db_host:
+    name: MariaDB host
+    description: Hostname or IP of the Recorder MariaDB; leave blank to use the detected suggestion.
+  db_port:
+    name: MariaDB port
+    description: Port of the Recorder MariaDB, usually 3306.
+  db_name:
+    name: MariaDB database
+    description: Name of the database used by Home Assistant's Recorder.
+  db_benutzer:
+    name: MariaDB user
+    description: Recorder username; used only if no separate analysis user is entered.
+  db_passwort:
+    name: MariaDB password
+    description: Recorder password. Passwords are never included in status messages or logs.
+  db_socket:
+    name: MariaDB socket
+    description: Optional Unix socket path instead of host and port; leave blank for TCP.
+  db_tls:
+    name: MariaDB TLS
+    description: Use TLS for a TCP connection.
+  db_tls_ca:
+    name: MariaDB TLS CA
+    description: Optional CA certificate path; enables TLS with certificate and hostname verification.
+  db_analyse_benutzer:
+    name: Separate MariaDB read-only user
+    description: Optional read-only user for analysis. Needs SELECT privileges on the Recorder tables.
+  db_analyse_passwort:
+    name: MariaDB read-only user password
+    description: Password for the separate read-only user; never included in status messages or logs.
+  mariadb_batch_size:
+    name: MariaDB deletion batch size
+    description: Rows per Recorder deletion batch, 100 to 10000. Smaller batches hold individual locks for less time.
   db_pfad:
     name: Path of the recorder database
     description: Opened read-only.

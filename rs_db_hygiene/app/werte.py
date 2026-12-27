@@ -10,6 +10,7 @@ import analyse
 
 # nur Zeichen, die in einer Zahl vorkommen – „unknown“, „on“ usw. fallen heraus
 _ZAHL = "state GLOB '*[0-9]*' AND state NOT GLOB '*[^0-9.eE+-]*'"
+_ZAHL_MARIADB = "state REGEXP '[0-9]' AND state NOT REGEXP '[^0-9.eE+-]'"
 
 
 def _statistik(con, tabelle, meta_id, ab, fenster):
@@ -46,9 +47,10 @@ def lies(db_pfad, entity_id, tage=90, punkte=400):
         sm = con.execute("SELECT metadata_id FROM states_meta WHERE entity_id = ?", (entity_id,)).fetchone()
         st = {"zeilen": 0, "punkte": []}
         if sm:
+            zahl = _ZAHL_MARIADB if con.dialect == "mariadb" else _ZAHL
             st = _reihe(con.execute(
                 f"SELECT CAST(last_updated_ts / ? AS INTEGER) AS f, AVG(CAST(state AS REAL)), COUNT(*) FROM states "
-                f"WHERE metadata_id = ? AND last_updated_ts >= ? AND {_ZAHL} GROUP BY f ORDER BY f",
+                f"WHERE metadata_id = ? AND last_updated_ts >= ? AND {zahl} GROUP BY f ORDER BY f",
                 (fenster, sm[0], ab)).fetchall(), fenster)
         mid = meta[0] if meta else None
         return {"entity_id": entity_id, "einheit": meta[1] if meta else None, "von": round(ab), "bis": round(jetzt),

@@ -38,6 +38,8 @@ import logging
 import sqlite3
 import time
 
+import datenbank
+
 _LOG = logging.getLogger("zuwachs")
 TAG = 86400
 QUELLEN = ("states", "kurz", "lts", "attr", "events")
@@ -176,8 +178,7 @@ def _beschneide(con, grenze):
 
 def _attribute(con, ha_pfad, meta, heute, info):
     """Neue state_attributes-Zeilen je Entität für die abgeschlossenen Tage seit dem letzten Lauf (siehe Modulkopf)."""
-    ha = sqlite3.connect(f"file:{ha_pfad}?mode=ro", uri=True, timeout=60)
-    ha.execute("PRAGMA query_only = 1")
+    ha = datenbank.oeffne(ha_pfad)
     try:
         bis = info.get("attr_bis")
         if bis is None or heute - 1 - int(bis) > MAX_NACHHOLEN:

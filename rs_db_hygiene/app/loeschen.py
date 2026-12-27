@@ -24,6 +24,7 @@ import time
 import urllib.error
 import urllib.request
 
+import datenbank
 import probelauf as pl_
 import regeln as rg
 
@@ -601,7 +602,7 @@ def attr_cache_bereinigen(attr_pfad, cache_pfad, eintraege):
 
 
 def _db(db_pfad):
-    return sqlite3.connect(f"file:{db_pfad}?mode=ro", uri=True, timeout=30)
+    return datenbank.oeffne(db_pfad)
 
 
 def _metadata_ids(db_pfad, entity_ids):
@@ -707,11 +708,14 @@ def rufe_dienst(entity_ids, keep_days, token, url=DIENST_URL, vor_ts=None):
         raise LoeschFehler("interner Fehler: Dienstaufruf ohne Entitäten verhindert")
     if not (0 if vor_ts is not None else MIN_KEEP_DAYS) <= keep_days <= MAX_KEEP_DAYS:
         raise LoeschFehler(f"interner Fehler: keep_days {keep_days} außerhalb {MIN_KEEP_DAYS}–{MAX_KEEP_DAYS}")
+    guard = datenbank.schutzdaten()
+    if guard and vor_ts is None:
+        raise LoeschFehler("MariaDB-Löschungen brauchen den Recorder-Dienst mit exaktem Zeitpunkt und Zielprüfung.")
     if vor_ts is not None:
         if vor_ts > time.time():
             raise LoeschFehler("interner Fehler: Löschgrenze in der Zukunft verhindert")
         url = DIENST_EXAKT_URL if url == DIENST_URL else url
-        body = json.dumps({"entity_id": list(entity_ids), "vor_ts": float(vor_ts)}).encode()
+        body = json.dumps({"entity_id": list(entity_ids), "vor_ts": float(vor_ts), **guard}).encode()
     else:
         body = json.dumps({"entity_id": list(entity_ids), "keep_days": int(keep_days)}).encode()
     req = urllib.request.Request(url, data=body, method="POST",
@@ -733,7 +737,11 @@ def rufe_dienst_b(art, name, keep_days, alle, mit_meta, max_zeilen, token, url=D
         raise LoeschFehler("interner Fehler: Aufruf der Integration ohne Namen verhindert")
     if not alle and not (0 if vor_ts is not None else MIN_KEEP_DAYS) <= int(keep_days) <= MAX_KEEP_DAYS_B:
         raise LoeschFehler(f"interner Fehler: keep_days {keep_days} außerhalb {MIN_KEEP_DAYS}–{MAX_KEEP_DAYS_B}")
-    daten = {"tabelle": ART_B[art], "namen": [name], "max_zeilen": int(max_zeilen), "alle": bool(alle), "mit_meta": bool(mit_meta)}
+    guard = datenbank.schutzdaten()
+    daten = {"tabelle": ART_B[art], "namen": [name], "max_zeilen": int(max_zeilen), "alle": bool(alle),
+             "mit_meta": bool(mit_meta), **guard}
+    if guard:
+        daten["batch_size"] = datenbank.optionen()["batch_size"]
     if not alle and vor_ts is not None:
         if vor_ts > time.time():
             raise LoeschFehler("interner Fehler: Löschgrenze in der Zukunft verhindert")

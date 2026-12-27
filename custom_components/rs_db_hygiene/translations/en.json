@@ -231,7 +231,7 @@
   },
   "exceptions": {
     "nur_sqlite": {
-      "message": "RS DB Hygiene Manager: only SQLite is supported (found: {dialekt})."
+      "message": "RS DB Hygiene Manager: supported Recorder backends are SQLite and MariaDB (found: {dialekt})."
     },
     "schema_nicht_freigegeben": {
       "message": "RS DB Hygiene Manager: recorder schema {schema} is not released (released: {freigegeben}). Deletion is paused until app and integration are updated."

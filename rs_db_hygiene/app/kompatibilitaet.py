@@ -13,6 +13,8 @@ import json
 import os
 import sqlite3
 
+import datenbank
+
 DATEI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kompatibilitaet.json")
 EIGENE = "rs_db_hygiene_kompatibilitaet.json"
 KOPF_SCHEMA = "X-DBH-Integration-Schema"     # Bereich der Integration, z. B. „53-53“
@@ -53,9 +55,9 @@ def lade(ha_config):
 
 def schema_der_db(db_pfad):
     """Aktuelle Schema-Version der HA-Datenbank (letzter Eintrag in schema_changes) oder None."""
-    if not db_pfad or not os.path.exists(db_pfad):
+    if not db_pfad or (db_pfad != "mariadb" and not os.path.exists(db_pfad)):
         return None
-    con = sqlite3.connect(f"file:{db_pfad}?mode=ro", uri=True, timeout=10)
+    con = datenbank.oeffne(db_pfad)
     try:
         z = con.execute("SELECT schema_version FROM schema_changes ORDER BY change_id DESC LIMIT 1").fetchone()
         return int(z[0]) if z and z[0] is not None else None

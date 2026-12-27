@@ -231,7 +231,7 @@
   },
   "exceptions": {
     "nur_sqlite": {
-      "message": "RS DB Hygiene Manager: Nur SQLite wird unterstützt (gefunden: {dialekt})."
+      "message": "RS DB Hygiene Manager: Unterstützt werden SQLite und MariaDB (gefunden: {dialekt})."
     },
     "schema_nicht_freigegeben": {
       "message": "RS DB Hygiene Manager: Recorder-Schema {schema} ist nicht freigegeben (freigegeben: {freigegeben}). Löschen pausiert, bis App und Integration aktualisiert sind."
