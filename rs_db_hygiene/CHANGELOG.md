@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b5 (Beta) – App und Integration
+- **SQLite und MariaDB:** gemeinsamer read-only Adapter, Recorder-Erkennung mit manuellen Overrides, MariaDB-Diagnose und begrenzte Recorder-Delete-Batches über die Integration.
+- **Attribut-Analyse:** Fortschritt nach Phase und Seiten, persistente Checkpoints, Fortsetzung nach 3-Minuten-Zeitfenstern und App-Neustart. Nutzerabbruch und Datenbankfehler werden nicht automatisch wiederholt.
+- **Kompatibilität:** SQLite bleibt Vorgabe ohne passende Recorder-MariaDB-Konfiguration; MariaDB-Wartung führt kein `OPTIMIZE TABLE` aus. Details und Einschränkungen stehen in README und Release Notes.
+- Vor einem scharfen Lauf Verbindung und Rechte prüfen sowie ein geprüftes Backup anlegen.
+
 ## 0.7.5 – App und Integration 0.7.5
 Release mit den Betas 0.7.5b1 bis 0.7.5b13; Einzelheiten in deren Abschnitten unten. Die Neuerungen stecken alle in der App. Die Integration bekommt nur die gemeinsame Versionsnummer; nach ihrem Update Home Assistant neu starten.
 - **Neu: Langzeitdaten wiederherstellen.** Im Reiter Entitäten anhaken, „Wiederherstellung …“ wählen: Die App ergänzt fehlende Stundenwerte aus einem Backup (auch verschlüsselt) oder aus einer einzelnen Datenbankdatei. Eine Vorschau zeigt vorher, was dazukommt. Vorhandene Werte bleiben, außer sie sollen ersetzt werden; das lässt sich rückgängig machen.
