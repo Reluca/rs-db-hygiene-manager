@@ -10,6 +10,9 @@ from typing import Any
 import yaml
 
 DEFAULT_DB_PATH = "/homeassistant/home-assistant_v2.db"
+# Zeitlimit je Abfrage der MariaDB-Analyse in Sekunden (App-Option mariadb_timeout_s)
+TIMEOUT_DEFAULT_S = 120
+TIMEOUT_MAX_S = 3600
 
 
 @dataclass(frozen=True)
@@ -202,9 +205,14 @@ def resolve(options: dict[str, Any], config_path: str = "/homeassistant/configur
         batch_size = int(options.get("mariadb_batch_size", 1000))
     except (TypeError, ValueError):
         batch_size = 1000
+    try:
+        timeout_s = int(options.get("mariadb_timeout_s", TIMEOUT_DEFAULT_S))
+    except (TypeError, ValueError):
+        timeout_s = TIMEOUT_DEFAULT_S
     return {"backend": backend, "settings": settings, "status": found["status"],
             "manual": found["manual"], "source": "recorder" if found["status"] == "detected" else "manual",
-            "batch_size": max(100, min(10000, batch_size))}
+            "batch_size": max(100, min(10000, batch_size)),
+            "timeout_s": max(TIMEOUT_DEFAULT_S, min(TIMEOUT_MAX_S, timeout_s))}
 
 
 def public_options(options: dict[str, Any]) -> dict[str, Any]:

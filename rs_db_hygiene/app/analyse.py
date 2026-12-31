@@ -66,6 +66,7 @@ CREATE TABLE attr_tage (metadata_id INTEGER, tag INTEGER, art TEXT, zeilen INTEG
 ATTR_SEITEN = 2000
 ATTR_BUDGET_S = 180
 _ATTR_LOCK = threading.Lock()
+ST_PORTION = 50   # metadata_id je Abfrage in states_tage (nur MariaDB)
 _ATTR_PHASE = {
     "states": "States-Attribute lesen",
     "entities": "Neueste States je Entität lesen",
@@ -234,6 +235,29 @@ def _abschnitte_fuer(ha, jetzt):
            (("states", "last_updated_ts"), ("statistics", "start_ts"), ("statistics_short_term", "start_ts"), ("events", "time_fired_ts"))]
     von = [v for v in von if v]
     return versatz_abschnitte(min(von) if von else jetzt, jetzt)
+
+
+def _states_tage(ha, abschnitte):
+    """Zeilen, erster und letzter Zeitstempel je metadata_id und lokalem Tag aus states.
+
+    SQLite: eine Abfrage. MariaDB: Portionen nach metadata_id (Index metadata_id, last_updated_ts), damit bei sehr
+    großen Tabellen keine einzelne Abfrage ins Zeitlimit läuft; jede Gruppe liegt ganz in einer Portion."""
+    auswahl = (f"SELECT metadata_id, {tag_sql('last_updated_ts', abschnitte)}, COUNT(*), "
+               "MIN(last_updated_ts), MAX(last_updated_ts) FROM states")
+    gruppe = " GROUP BY 1, 2"
+    if ha.dialect != "mariadb":
+        return ha.execute(auswahl + gruppe).fetchall()
+    von, bis = ha.execute("SELECT MIN(metadata_id), MAX(metadata_id) FROM states").fetchone()
+    zeilen = ha.execute(auswahl + " WHERE metadata_id IS NULL" + gruppe).fetchall()
+    starts = range(int(von), int(bis) + 1, ST_PORTION) if von is not None else range(0)
+    laengste = 0.0
+    for start in starts:
+        t = time.time()
+        zeilen += ha.execute(auswahl + " WHERE metadata_id >= ? AND metadata_id < ?" + gruppe,
+                             (start, start + ST_PORTION)).fetchall()
+        laengste = max(laengste, time.time() - t)
+    _LOG.info("Analyse: states_tage in %d Portionen, längste %.1f s", len(starts), laengste)
+    return zeilen
 
 
 def oeffne_ha_db(pfad):
@@ -528,9 +552,7 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
     _schritt_fertig("states_meta", 1, schritte["states_meta"])
 
     t = time.time()
-    st_tage = ha.execute(
-        f"SELECT metadata_id, {tag_sql('last_updated_ts', abschnitte)}, COUNT(*), "
-        "MIN(last_updated_ts), MAX(last_updated_ts) FROM states GROUP BY 1, 2").fetchall()
+    st_tage = _states_tage(ha, abschnitte)
     schritte["states_tage"] = time.time() - t
     _schritt_fertig("states_tage", 2, schritte["states_tage"])
 

@@ -35,6 +35,9 @@ configuration:
   mariadb_batch_size:
     name: MariaDB-Löschpaketgröße
     description: Zeilen pro Recorder-Löschpaket, 100 bis 10000. Kleinere Pakete halten einzelne Sperren kürzer.
+  mariadb_timeout_s:
+    name: MariaDB-Zeitlimit der Analyse (Sekunden)
+    description: Höchstdauer einer einzelnen Abfrage der Analyse, 120 bis 3600, Vorgabe 120. Erhöhen, wenn die Analyse mit MariaDB-Fehler 1969 abbricht.
   db_pfad:
     name: Pfad der Recorder-Datenbank
     description: Wird nur lesend geöffnet.

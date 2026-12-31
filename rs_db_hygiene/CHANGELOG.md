@@ -4,6 +4,11 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b5.1 (Beta, Fork) – nur App, Integration bleibt 0.7.6b5
+- **Neue Option `mariadb_timeout_s`:** Zeitlimit je Abfrage der MariaDB-Analyse, 120 (Vorgabe) bis 3600 s. Der Lese-Timeout der Verbindung liegt 10 s darüber.
+- **Große MariaDB-Datenbanken:** Die Abfrage der Tageszahlen aus `states` läuft in Portionen von je 50 `metadata_id`. Ergebnis unverändert; SQLite unverändert.
+- Fork von [seebaer1976/rs-db-hygiene-manager](https://github.com/seebaer1976/rs-db-hygiene-manager), Original von [Raketenschnecke](https://github.com/Raketenschnecke/rs-db-hygiene-manager) (MIT).
+
 ## 0.7.6b5 (Beta) – App und Integration
 - **SQLite und MariaDB:** gemeinsamer read-only Adapter, Recorder-Erkennung mit manuellen Overrides, MariaDB-Diagnose und begrenzte Recorder-Delete-Batches über die Integration.
 - **Attribut-Analyse:** Fortschritt nach Phase und Seiten, persistente Checkpoints, Fortsetzung nach 3-Minuten-Zeitfenstern und App-Neustart. Nutzerabbruch und Datenbankfehler werden nicht automatisch wiederholt.

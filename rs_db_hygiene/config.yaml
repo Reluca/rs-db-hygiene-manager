@@ -1,5 +1,5 @@
 name: RS DB Hygiene Manager
-version: "0.7.6b5"
+version: "0.7.6b5.1"
 slug: rs_db_hygiene
 # Die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
 description: >-
@@ -43,6 +43,7 @@ options:
   db_analyse_benutzer: ""
   db_analyse_passwort: ""
   mariadb_batch_size: 1000
+  mariadb_timeout_s: 120
   db_pfad: /homeassistant/home-assistant_v2.db
   loeschen_freigegeben: false
   loeschen_max_zeilen: 5000000
@@ -66,6 +67,7 @@ schema:
   db_analyse_benutzer: str?
   db_analyse_passwort: password?
   mariadb_batch_size: int(100,10000)?
+  mariadb_timeout_s: int(120,3600)?
   db_pfad: str
   # Hauptschalter: ohne ihn ruft die App keinen Löschdienst auf
   loeschen_freigegeben: bool

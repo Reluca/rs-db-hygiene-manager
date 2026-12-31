@@ -220,15 +220,18 @@ class _StreamResult:
 class MariaDbAdapter(DatabaseAdapter):
     dialect = "mariadb"
 
-    def __init__(self, settings: dict[str, Any]):
+    def __init__(self, settings: dict[str, Any], timeout_s: int = recorder_config.TIMEOUT_DEFAULT_S):
         import pymysql
+
+        self.timeout_s = timeout_s
 
         analysis_user = settings.get("db_analyse_benutzer") or ""
         user = analysis_user or settings.get("db_benutzer", "")
         password = settings.get("db_analyse_passwort", "") if analysis_user else settings.get("db_passwort", "")
+        # read_timeout liegt 10 s über dem Serverlimit: MariaDB bricht selbst ab (Fehler 1969), nicht der Client
         kwargs: dict[str, Any] = {
             "user": user, "password": password, "database": settings.get("db_name") or "",
-            "charset": "utf8mb4", "connect_timeout": 10, "read_timeout": 120,
+            "charset": "utf8mb4", "connect_timeout": 10, "read_timeout": timeout_s + 10,
             "write_timeout": 15, "autocommit": False,
         }
         if settings.get("db_socket"):
@@ -251,7 +254,7 @@ class MariaDbAdapter(DatabaseAdapter):
                     self.connection.close()
                     raise sqlite3.DatabaseError("The configured MariaDB adapter reached a non-MariaDB server.")
                 cursor.execute("SET SESSION sql_mode = CONCAT_WS(',', @@sql_mode, 'PIPES_AS_CONCAT', 'ONLY_FULL_GROUP_BY')")
-                cursor.execute("SET SESSION max_statement_time = 120")
+                cursor.execute(f"SET SESSION max_statement_time = {int(timeout_s)}")
                 cursor.execute("SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED")
                 cursor.execute("SET SESSION TRANSACTION READ ONLY")
         except (pymysql.MySQLError, OSError, ValueError):
@@ -271,8 +274,8 @@ class MariaDbAdapter(DatabaseAdapter):
     def execute_limited(self, sql: str, params: Any = (), timeout_s: int = 5):
         if not re.match(r"^\s*SELECT\b", sql, re.I):
             raise sqlite3.DatabaseError("Recorder analysis accepts SELECT queries only.")
-        if not isinstance(timeout_s, int) or not 1 <= timeout_s <= 120:
-            raise ValueError("Query timeout must be between 1 and 120 seconds.")
+        if not isinstance(timeout_s, int) or not 1 <= timeout_s <= self.timeout_s:
+            raise ValueError(f"Query timeout must be between 1 and {self.timeout_s} seconds.")
         limited_sql = f"SET STATEMENT max_statement_time={timeout_s} FOR {sql_mariadb(sql)}"
         return self._execute_select(limited_sql, params)
 
@@ -324,7 +327,7 @@ def oeffne(target: str | None = None) -> DatabaseAdapter:
     resolved = optionen()
     target = target or ("mariadb" if resolved["backend"] == "mariadb" else resolved["settings"]["db_pfad"])
     if target == "mariadb":
-        return MariaDbAdapter(resolved["settings"])
+        return MariaDbAdapter(resolved["settings"], resolved["timeout_s"])
     return SqliteAdapter(target)
 
 
