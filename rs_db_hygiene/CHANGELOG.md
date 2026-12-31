@@ -4,6 +4,18 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b5.3 (Beta, Fork) – App; Integration nur geänderte Links
+
+- Einfache Ansicht als Startansicht: Übersicht, Vorschläge, Löschen, Hilfe; alle übrigen Reiter über „Expertenansicht“.
+- Übersicht „Dein nächster Schritt“: Checkliste mit genau einem Knopf; Schalter-Meldungen stehen dort statt als Banner, übrige Hinweise eingeklappt (rote Warnungen bleiben offen).
+- Vorlagen „Wie lange möchtest du Details sehen?“ (Vorsichtig/Ausgewogen/Sparsam) mit erwarteter Größe und dem, was wegfällt. Übernahme nur nach Bestätigung, mit Sicherung der Regeln; es wird nichts gelöscht oder freigeschaltet.
+- Klartext vor dem Löschen (Reiter Löschen, Rückfrage) und Warnung in der Regelmaske, wenn eine Regel kürzer ist als der Recorder.
+- Alltagssprache: Einzelwerte, 5-Minuten-Werte, Stundenwerte; Vorschläge in der einfachen Ansicht als Karten.
+- Hinweis vor Analyse und Löschen bei großen Datenbanken.
+- Attribut-Analyse: Auswertung als „Durchgang 1 von 2“ und „2 von 2“ mit Prozent; Protokollzeile und Oberfläche zählen dort Zuordnungen statt fertiger States. Die Seitenabfrage der Zuordnungen springt jetzt direkt im Index (vorher wurde er je Seite von vorn gelesen); Zwischenstände bleiben gültig.
+- Fortschritt der Analyse ohne irreführendes „von X“ bei States und Entitäten.
+- „Fehler melden“ führt zum Fork; Dokumentation: Hinweis zu sehr großen Datenbanken.
+
 ## 0.7.6b5.2 (Beta, Fork) – App; Integration nur geänderte Links
 - **Attribut-Analyse auf großen MariaDB-Datenbanken:** Der neueste State je Entität wird einzeln über den Index gelesen; die Teilabfragen nutzen `mariadb_timeout_s` statt fest 5 s. Nach einem Datenbankfehler liest ein neuer Start ab dem letzten Zwischenstand weiter.
 - **Portionen auch für `statistics` und `statistics_short_term`** (MariaDB, je 50 `metadata_id`). Ergebnis unverändert.

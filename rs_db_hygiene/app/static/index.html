@@ -683,6 +683,32 @@ td.mitte, th.mitte { text-align: center; padding-left: 4px; padding-right: 4px; 
 input[type=checkbox].wahl { width: 16px; height: 16px; margin: 0; cursor: pointer; }
 .loeschkasten { display: grid; gap: 8px; margin-bottom: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .loeschkasten .sperre { color: var(--warn); }
+/* Einfache Ansicht */
+#btnAnsicht { align-self: center; }
+html:not(.einfach) .nur-einfach { display: none !important; }
+html.einfach .nur-experte, html.einfach #raster, html.einfach main > .leiste, html.einfach #attrChipZeile,
+html.einfach #tabs button:not([data-tab="start"], [data-tab="opt"], [data-tab="loeschen"], [data-tab="hilfe"]),
+html.einfach #optPareto, html.einfach #massenOpt, html.einfach [data-leiste="opt"], html.einfach #trefferOpt, html.einfach #tab-opt .tabelle, html.einfach #optText, html.einfach .blaettern, html.einfach #lTabLeiste, html.einfach #trefferLoesch,
+html.einfach #tab-loeschen .tabelle, html.einfach.schritt-analyse #btnAnalyse { display: none !important; }
+.hinweise > summary { margin: 0 20px 8px; cursor: pointer; color: var(--warn); }
+html:not(.einfach) .hinweise > summary { display: none; }
+.klartext { border: 2px solid var(--bad); border-radius: 8px; padding: 8px 12px; background: color-mix(in srgb, var(--bad) 8%, var(--panel)); }
+.klartext ul { margin: 6px 0 0; padding-left: 20px; }
+.klartext li { margin-bottom: 4px; }
+.startkarte h2, #sVorlagen h2 { margin: 0; font-size: 20px; }
+.startkarte p, #sVorlagen p { margin: 0; }
+.startkarte > button { justify-self: start; font-size: 16px; padding: 8px 18px; }
+.schritte { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.schritte li { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+.schritte li.fertig { color: var(--ok); border-color: var(--ok); }
+.schritte li.jetzt { color: var(--text); border-color: var(--accent); background: var(--accent-weak); font-weight: 600; }
+.vorlagen { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.vorlage { display: grid; gap: 4px; align-content: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.vorlage:has(input:checked) { border-color: var(--accent); background: var(--accent-weak); }
+.vorlage input, .vorlage .chip { justify-self: start; }
+#optKarten { display: grid; gap: 8px; }
+@media (max-width: 480px) { html.einfach #tabs button { padding: 8px; font-size: 14px; } }
+.vorschlag { margin: 0; }
 /* Kasten im Tab Löschen klebt unter dem Kopfbereich – oben verschwindet der Text, die Knopfzeile bleibt ganz sichtbar */
 #lUmfang { display: inline-flex; gap: 8px; align-items: center; margin-left: 10px; vertical-align: middle; }
 #lKasten { position: sticky; top: calc(var(--kleb-h) - var(--lk-ueber, 0px)); z-index: 4; }
@@ -1168,7 +1194,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
     <text class="lg-t" x="212" y="96" font-weight="600" font-size="50">DB Hygiene</text>
     <text class="lg-t" x="213" y="152" font-weight="400" font-size="44">Manager</text>
   </svg></h1><span id="kennung" class="kennung" hidden></span></div>
-  <div class="kopf-job"><button id="btnQuittiert" hidden></button><button id="btnAnalyse" aria-label="Analyse starten" data-en="Start analysis">Analyse<br>starten</button></div>
+  <div class="kopf-job"><button id="btnAnsicht">Expertenansicht</button><button id="btnQuittiert" hidden></button><button id="btnAnalyse" aria-label="Analyse starten" data-en="Start analysis">Analyse<br>starten</button></div>
 </header>
 <div class="sub kopf-fehler" id="stand"></div>
 <!-- Verbindungswächter -->
@@ -1189,13 +1215,14 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
     <nav class="tabs" id="tabs">
       <!-- Reihenfolge Bestand → Regeln/Löschen → Prognose; Regeln gelb wie Löschen -->
       <!-- Dashboard ganz links und Startreiter beim Laden der Seite (bis dahin Entitäten) -->
+      <button data-tab="start" title="Dein nächster Schritt und die Aufbewahrung">Übersicht</button>
       <button data-tab="dash" class="an rf-dash" title="Aufbau der Recorder-Datenbank: Tabellen, Beziehungen, Platz – Stand der letzten Analyse">Cockpit</button>
       <!-- Analyse zwischen Dashboard und Entitäten (Überblick vor der Arbeitstabelle) -->
       <button data-tab="ana" class="rf-ana" title="Wer treibt die Datenmenge? Integration → Gerät → Entität nach Zuwachs je Tag oder Bestand, mit Pareto-Kurve und Erstauftreten">Analyse</button>
       <button data-tab="ent" class="rf-ist">Entitäten</button>
       <button data-tab="events" class="rf-ist">Events</button>
       <button data-tab="lts" class="rf-ist">Statistik ohne Entität</button>
-      <button data-tab="opt" class="rf-loesch" title="Regelvorschläge aus der letzten Analyse">Empfehlungen</button>
+      <button data-tab="opt" class="rf-loesch" title="Regelvorschläge aus der letzten Analyse"><span class="nur-experte">Empfehlungen</span><span class="nur-einfach">Vorschläge</span></button>
       <button data-tab="regeln" class="rf-loesch">Regeln</button>
       <button data-tab="loeschen" class="rf-loesch">Löschen</button>
       <button data-tab="protokoll" class="rf-loesch">Löschprotokolle</button>
@@ -1213,6 +1240,10 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
     </div>
     <!-- Regelvorschläge aus der letzten Analyse -->
   </div>
+  <section id="tab-start" hidden>
+    <div class="loeschkasten startkarte" id="sKarte">lade …</div>
+    <div class="loeschkasten" id="sVorlagen"></div>
+  </section>
   <section id="tab-ent" hidden>
     <div class="leiste" data-leiste="ent" hidden>
       <select id="fDomain" aria-label="Domain"><option value="">alle Domains</option></select>
@@ -1253,10 +1284,17 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
     <div class="hilfe">
       <nav class="hilfe-inhalt" aria-label="Inhalt der Hilfe">
         <b>Inhalt:</b>
-        <a href="#h-worum">Worum geht es?</a> · <a href="#h-start">Erste Schritte</a> · <a href="#h-daten">Datenarten</a> ·
+        <a href="#h-einfach">Einfache Ansicht</a> · <a href="#h-worum">Worum geht es?</a> · <a href="#h-start">Erste Schritte</a> · <a href="#h-daten">Datenarten</a> ·
         <a href="#h-werte">Werte einer Vorhaltezeit</a> · <a href="#h-regeln">Regeln und Rangfolge</a> · <a href="#h-reiter">Die Reiter</a> ·
         <a href="#h-lauf">Der Löschlauf</a> · <a href="#h-wiederherstellung">Wiederherstellung</a> · <a href="#h-sicher">Sicherheit</a> · <a href="#h-fragen">FAQ</a>
       </nav>
+
+      <details open id="h-einfach"><summary>Einfache Ansicht und „Dein nächster Schritt“</summary>
+        <p>Die App startet in der <b>einfachen Ansicht</b> mit den Reitern Übersicht, Vorschläge, Löschen und Hilfe. Alle weiteren Reiter und Fachangaben zeigt der Knopf <b>Expertenansicht</b> oben rechts.</p>
+        <p>Die <b>Übersicht</b> führt in sechs Schritten: Datenbank verbunden, Analyse fertig, Regeln geprüft, Backup vorhanden, Probelauf angesehen, Löschen freigegeben. Es gibt immer genau einen Knopf für den nächsten Schritt. Die Schritte führen nur: Sie sperren und entsperren nichts.</p>
+        <p>Unter <b>Wie lange möchtest du Details sehen?</b> stehen drei Vorlagen: Vorsichtig (ein Jahr, Vorgabe), Ausgewogen (drei Monate), Sparsam (ein Monat). Eine Vorlage stellt nur die Regel <code>HA:standard</code> ein; die Stundenwerte bleiben, eigene Regeln gehen vor. Sie wird erst nach Bestätigung übernommen, vorher werden die Regeln gesichert (zurück über „Regeln verwalten …“ im Reiter Regeln).</p>
+        <p><b>Begriffe:</b> Einzelwerte = States (jeder Zustandswechsel), 5-Minuten-Werte = 5-Min-Statistik, Stundenwerte = Langzeitstatistik.</p>
+      </details>
 
       <details open id="h-worum"><summary>1. Worum geht es?</summary>
         <p>Home Assistant speichert alles, was passiert, in seiner Datenbank (Recorder: SQLite-Datei <code>home-assistant_v2.db</code> oder MariaDB). Ohne Pflege wächst sie stetig.
@@ -1660,6 +1698,7 @@ actions:
       <button data-spalten="opt">Spalten …</button>
       <a href="#" data-csv="opt">CSV</a>
     </div>
+    <div class="nur-einfach" id="optKarten"></div>
     <div class="leiste massen" id="massenOpt" hidden></div>
     <div class="trefferzeile" id="trefferOpt"></div>
     <div class="tabelle"><table id="tOpt" class="baustein"></table></div>
@@ -1894,7 +1933,7 @@ const speicher = { // Browser-Speicher nur für Komfort; darf fehlen
 const WERTE = ["kurzzeit", "langzeit"];
 const WERTE_MASKE = ["kurzzeit", "attribute", "langzeit"];   // Regelmaske mit Attributen (HA-Standard-Dialog bleibt bei WERTE)
 // einheitliche Beschriftung – was Kurzzeit und Langzeit umfassen
-const WNAME = { kurzzeit: "Kurzzeit (States, 5-Min)", attribute: "Attribute", langzeit: "Langzeit (Stundenstatistik, 1 h)" };
+const WNAME = { kurzzeit: "Kurzzeit (Einzelwerte, 5-Minuten-Werte)", attribute: "Attribute", langzeit: "Langzeit (Stundenwerte)" };
 const EV_NAME = "Vorhaltezeit (Events)";
 const EV_INFO = ["Wie lange die Events dieses Event-Typs aufbewahrt werden.","– nicht gesetzt –: keine eigene Einstellung; es gilt weiter die Regel, die jetzt greift, sonst der Standard.","global: die allgemeine Vorhaltezeit von Home Assistant (purge_keep_days).","Dauer …: eigene Frist in Tagen, Wochen, Monaten oder Jahren; die Knöpfe darunter setzen gängige Werte.","Der Wert gilt für alle Event-Typen, die das Muster der Regel trifft."].join("\n");
 // Zustand der Entität in HA lesbar (Werte und CSV bleiben aktiv / deaktiviert / verwaist / verwaist_geloescht)
@@ -2497,12 +2536,19 @@ function zeigeBanner(o, pruefung, vorlauf, datenbank) {
     else if (!w.quittiert) t.push([w.titel, w.text, VORLAUF_TIP, "", "", w.schluessel, w.stufe === "rot", w.tabelle ? w.schluessel : ""]);
   }
   // Warnung mit Verweis auf die Hilfe (z. B. FAQ „Erstinbetriebnahme“)
-  $("#banner").innerHTML = t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot, zeigen, klasse, neu]) =>
+  const banner = t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot, zeigen, klasse, neu]) =>
     `<div class="banner${rot ? " rot" : ""}${klasse ? " " + klasse : ""}"${tip ? ` title="${esc(tip)}"` : ""}>${titel ? `<b>${esc(titel)}</b> ` : ""}${esc(text)}` +
     `${hilfe ? `<a class="hverweis" href="#${esc(hilfe)}">→ ${esc(hilfeText || "Hilfe")}</a>` : ""}` +
     `${neu ? `<button class="quittieren" data-neu="1" title="Neue Entitäten je Gerät bzw. Integration: Regel anlegen oder „Standard passt“">Neue Entitäten …</button>` : ""}` +
     `${zeigen ? `<button class="quittieren" data-zeigen="${esc(zeigen)}" title="Tabelle Entitäten mit den betroffenen Entitäten öffnen, älteste zuerst">Betroffene Entitäten</button>` : ""}` +
-    `${quitt ? `<button class="quittieren" data-quitt="${esc(quitt)}" title="Warnung ausblenden – sie erscheint wieder, wenn sich die Grenze ändert oder sie rot wird">Verstanden</button>` : ""}</div>`).join("");
+    `${quitt ? `<button class="quittieren" data-quitt="${esc(quitt)}" title="Warnung ausblenden – sie erscheint wieder, wenn sich die Grenze ändert oder sie rot wird">Verstanden</button>` : ""}</div>`);
+  // Einfache Ansicht: Schalter und Datenbank stehen in der Checkliste; rote Warnungen bleiben offen, übrige zugeklappt
+  const stumm = i => ["Löschen gesperrt:", "Automatik gesperrt:", "Recorder-Datenbank nicht erkannt:"].includes(t[i][0]) || (!t[i][0] && datenbank?.status === "detected" && i === 0);
+  const rest = banner.map((_, i) => i).filter(i => !stumm(i) && !t[i][6]);
+  const offen = $("#banner details")?.open;
+  $("#banner").innerHTML = banner.map((b, i) => rest.includes(i) ? "" : `<div class="${stumm(i) ? "nur-experte" : ""}">${b}</div>`).join("") +
+    (rest.length ? `<details class="hinweise"${offen ? " open" : ""}><summary class="nur-einfach">${mzahl(rest.length, "Hinweis", "Hinweise")} anzeigen</summary>${rest.map(i => banner[i]).join("")}</details>` : "");
+  if (!istEinfach()) $("#banner details")?.setAttribute("open", "");
   $("#banner").hidden = !t.length;
   zeigeQuittiert(vorlauf);
 }
@@ -2653,9 +2699,11 @@ function zeigeLauf(s) {
     const zeit = f.heartbeat ? new Date(f.heartbeat * 1000).toLocaleTimeString() : "unbekannt";
     const phase = f.phase_text || "Attribut-Analyse";
     const status = j.status === "pausiert" ? "wartet kurz vor der automatischen Fortsetzung" : "läuft";
-    const seiten = `${zahl(f.state_rows || 0)} von ${zahl(f.state_limit || 0)} States in ${zahl(f.state_pages || 0)} Seiten`;
-    const entitaeten = `${zahl(f.entity_rows || 0)} von ${zahl(f.entity_limit || 0)} Entitäten`;
-    const gruppen = f.group_total ? ` · ${zahl(f.group_rows || 0)} von ${zahl(f.group_total)} Gruppen` : "";
+    const seiten = `${zahl(f.state_rows || 0)} States in ${zahl(f.state_pages || 0)} Seiten`;
+    const entitaeten = `${zahl(f.entity_rows || 0)} Entitäten`;
+    // je Phase nur, was gerade läuft: Auswerten = Zuordnungen, Speichern = Ergebniszeilen
+    const gruppen = (f.phase === "aggregate" || f.phase === "free") && f.group_total
+      ? ` · Zuordnungen: ${zahl(f.group_rows || 0)} von ${zahl(f.group_total)}` : "";
     const ausgabe = f.output_rows ? ` · ${zahl(f.output_rows)} Ergebniszeilen` : "";
     const prozent = anteil == null ? "" : ` · ${anteil} %`;
     const resume = f.resume_count ? ` · automatisch fortgesetzt ${zahl(f.resume_count)}×` : "";
@@ -4640,11 +4688,31 @@ async function ladeOpt() {
     S.optInfo = ign ? `<span class="sub">${mzahl(ign, "Vorschlag", "Vorschläge")} ignoriert${$("#oIgnoriert").checked ? "" : " (ausgeblendet)"}</span>` : "";
     T.opt.leer = r.fehler || "keine Vorschläge – alles mit eigener Kurzzeit geregelt";
     T.opt.daten(S.opt.filter(v => $("#oIgnoriert").checked || !v.ignoriert));
-  } catch (e) { T.opt.leer = e.message; T.opt.daten([]); }
+    zeigeOptKarten();
+  } catch (e) { T.opt.leer = e.message; T.opt.daten([]); $("#optKarten").textContent = e.message; }
   // ist die Seite beim Neuaufbau (Kacheln, Kasten oben) trotzdem nach oben gesprungen, die Position zurückholen
   requestAnimationFrame(() => { if (window.scrollY < y - 2) window.scrollTo(0, y); });
 }
 $("#oNeu").onclick = ladeOpt;
+// Einfache Ansicht: Vorschläge als Karten in Alltagssprache; die Knöpfe lösen dieselben Aktionen aus wie in der Tabelle
+function zeigeOptKarten() {
+  const l = (S.opt || []).filter(v => !v.ignoriert);
+  const dauer = w => !w || w === "global" ? "" : wertAnzeige(w);
+  $("#optKarten").innerHTML = !l.length ? `<div class="loeschkasten">Zurzeit gibt es keine Vorschläge.</div>` : l.map(v => {
+    const k = dauer(v.regel.kurzzeit), lz = dauer(v.regel.langzeit);
+    return `<div class="loeschkasten vorschlag"><b>${esc(v.titel)}</b>
+      <span>${mzahl(v.anzahl, "Treffer", "Treffer")}${k ? ` · Einzelwerte nur noch <b>${esc(k)}</b> aufbewahren` : ""}${lz ? ` · Stundenwerte nur noch <b>${esc(lz)}</b> aufbewahren` : ""} · macht die Datenbank um etwa ${gbmb(v.ersparnis_bytes)} kleiner</span>
+      <span class="sub">${esc(v.gruende.join(" · "))}</span>
+      <div class="knopfreihe">${v.vorhanden ? `<span class="chip">gibt es schon als Regel</span>` : `<button data-karte="nehmen" data-vid="${esc(v.id)}">Als Regel vormerken …</button>`}
+        <button data-karte="ignorieren" data-vid="${esc(v.id)}">ignorieren</button></div></div>`;
+  }).join("") + `<p class="sub">„Als Regel vormerken“ legt die Regel ausgeschaltet an. Gelöscht wird dadurch nichts.</p>`;
+}
+$("#optKarten").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-karte]"); if (!b) return;
+  const z = document.createElement("button");     // Stellvertreter: derselbe Weg wie der Knopf in der Tabelle
+  z.dataset.opt = b.dataset.karte; z.dataset.vid = b.dataset.vid; z.hidden = true;
+  $("#tOpt").append(z); z.click(); z.remove();
+});
 $("#optHaStd").addEventListener("click", ev => {
   const a = ev.target.closest("a[href^='#h-']"); if (!a) return;
   ev.preventDefault();
@@ -7100,7 +7168,7 @@ function bearbeiteRegel(i, vorlage) {
         const v = await api("regeln/vorschau?" + par(), { method: "POST", headers: { "content-type": "application/json" },
           body: JSON.stringify({ ...x, id: x.id || "VORSCHAU", ...(ohneWert ? { kurzzeit: "global" } : {}) }) });
         if (nr !== vNr || !$("#rVorschau")) return;
-        box.innerHTML = vorschauHtml(v, ohneWert, x);
+        box.innerHTML = (v.kuerzer ? `<div class="klartext"><b>⚠ Kürzer als bisher:</b> Home Assistant behält diese Daten heute ${esc(klarDauer(v.kuerzer.pkd))}, diese Regel nur ${esc(v.kuerzer.tage ? klarDauer(v.kuerzer.tage) : "bis heute")}. Ältere Einzelwerte löscht der Löschlauf endgültig.</div>` : "") + vorschauHtml(v, ohneWert, x);
       } catch (e) { if (nr === vNr) box.innerHTML = `<span class="fehler">Vorschau nicht möglich: ${esc(e.message)}</span>`; }
       box.classList.remove("laed");
     }, 400);
@@ -7464,7 +7532,7 @@ T.loesch = new LokaleTabelle({
       summe: (g, a) => [zahl(g.filter(r => !["nächster Lauf", "übersprungen"].includes(r.lauf)).length), zahl(a.filter(r => !["nächster Lauf", "übersprungen"].includes(r.lauf)).length), "Einträge, die dieser Lauf bearbeitet (ohne „nächster Lauf“ und „übersprungen“) – oben gefiltert, in Klammern alle (nur bei gesetztem Filter)"] },
     // Spaltenfolge Summe | States | 5-Min | Attribute | …, Summe inkl. Attribute; im Tab Löschen steht Langzeit vor Events
     blockSpalte("summe", "Summe", "Summe aus States, 5-Min-Statistik, Attributen, Langzeit und Events – Schätzung aus der Analyse (Tagesbasis); vor jedem Paket wird genau nachgezählt. Die Attribute sind eine Obergrenze (bei „teilweise“ höchstens so viele).", 140),
-    blockSpalte("states", "States", "Zeilen in states (recorder.purge_entities)"),
+    blockSpalte("states", "Einzelwerte", "Einzelwerte = States: Zeilen in states (recorder.purge_entities)"),
     blockSpalte("kurz", "5-Min", "Zeilen in statistics_short_term (Integration RS DB Hygiene)", 145),
     blockSpalte("attr_zeilen", "Attribute", "Attributzeilen, die wegfallen – mit den States oder schon früher, wenn der Attribut-Wert kürzer als die Kurzzeit ist: dann werden sie von den States getrennt und die States bleiben. In der Summe enthalten; aus der Attribut-Analyse, bei „teilweise“ höchstens so viele", 150),
     blockSpalte("lts", "Langzeit", "Stundenstatistik (Integration RS DB Hygiene)"),
@@ -7722,7 +7790,7 @@ async function ladeLoeschen() {
       ${p.stufe_b ? "" : `<span class="chip warn" title="${esc(INTEGRATION_FEHLT)}">Integration RS DB Hygiene nicht aktiv – wird übersprungen</span>`}</div>` : "";
     // nur Teile nennen, die etwas löschen; leerer Plan = „nichts zu löschen“
     const teile = [];
-    if (su.zeilen_states) teile.push(`States ${zahl(su.zeilen_states)} von ${mzahl(su.entitaeten, "Entität", "Entitäten")} in ${mzahl(su.aufrufe, "Aufruf", "Aufrufen")} von ${p.exakt ? "rs_db_hygiene.purge_states" : "recorder.purge_entities"}${gruppen ? ` (${gruppen})` : ""}`);
+    if (su.zeilen_states) teile.push(`Einzelwerte (States) ${zahl(su.zeilen_states)} von ${mzahl(su.entitaeten, "Entität", "Entitäten")} in ${mzahl(su.aufrufe, "Aufruf", "Aufrufen")} von ${p.exakt ? "rs_db_hygiene.purge_states" : "recorder.purge_entities"}${gruppen ? ` (${gruppen})` : ""}`);
     if (p.stufe_b) for (const [art, name] of [["kurz", "5-Min-Statistik"], ["lts", "Langzeit"], ["events", "Events"]]) if (zb[art]) teile.push(`${name} ${zahl(zb[art])}`);
     const attrText = su.zeilen_states && su.attr_bekannt && su.attr_zeilen ? `; mit den States fallen ca. ${zahl(su.attr_zeilen)} Attributzeilen weg` : "";
     // Attribute, die von den States getrennt werden (Attribut-Wert kürzer als die Kurzzeit) – kein Löschen, die States bleiben
@@ -7749,24 +7817,26 @@ async function ladeLoeschen() {
       <span class="sub">Dauerhaft: App-Option „loeschen_max_zeilen“ erhöhen.</span></div>` : "";
     umfangAblegen();
     k.innerHTML = `
-      <div>${p.freigegeben ? `<span class="chip" title="${esc(`Schalter „Löschen freigegeben“: ${SCHALTER_ORT}. Wirkt nach dem Speichern sofort.`)}">Hauptschalter an</span>`
+      ${klartextHtml(p.klartext, p.regel_namen)}
+      <div class="nur-experte">${p.freigegeben ? `<span class="chip" title="${esc(`Schalter „Löschen freigegeben“: ${SCHALTER_ORT}. Wirkt nach dem Speichern sofort.`)}">Hauptschalter an</span>`
           : `<span class="chip warn" title="${esc(`„Löschen freigegeben“ einschalten: ${SCHALTER_ORT}. Wirkt nach dem Speichern sofort, ohne Neustart der App.`)}">Hauptschalter aus</span>`}
         <span class="chip${automatik ? "" : " warn"}" title="${esc(`Schalter „Automatik freigegeben“: ${SCHALTER_ORT}. Erlaubt Läufe aus HA (Knopf, Dienst, Automation über die Integration RS DB Hygiene); das Löschen hier im Tab hängt nur am Hauptschalter. Wirkt nach dem Speichern sofort.`)}">Automatik ${automatik ? "an" : "aus"}</span>
         <span class="chip">Obergrenze pro Lauf: ${obergrenzeText(p)}</span><span class="chip">purge_keep_days ${tageJahre(p.purge_keep_days)} (Analyse ${zeit(p.analyse_zeit)})</span><span class="chip" title="Die Zahl der Attributzeilen im Plan stammt aus der Attribut-Analyse. Nach einem Lauf bereinigt die App sie selbst; ein Klick auf „Analyse“ rechnet sie ganz neu.">Attribut-Analyse ${zeit(S.status?.attribute?.analyse_zeit)}</span>
         ${p.exakt ? `<span class="chip" title="Gelöscht wird bis zur lokalen Mitternacht – Vorhaltung N Tage = heute plus N volle Kalendertage">Grenze: volle Kalendertage</span>`
           : p.stufe_b ? `<span class="chip warn" title="Die geladene Integration RS DB Hygiene kennt purge_states noch nicht (ab 0.4.5; nach dem Update ist ein HA-Neustart nötig). Bis dahin gilt „jetzt minus keep_days“.">Grenze: jetzt − keep_days</span>` : ""}</div>
-      <div><b>Dieser Lauf:</b> ${laufText}${restText}${su.verschoben ? ` <span class="chip warn">${zahl(su.verschoben)} Entitäten folgen im nächsten Lauf</span>` : ""}</div>
+      <div class="nur-experte"><b>Dieser Lauf:</b> ${laufText}${restText}${su.verschoben ? ` <span class="chip warn">${zahl(su.verschoben)} Entitäten folgen im nächsten Lauf</span>` : ""}</div>
       ${(p.wartet_untergrenze || []).map(w => p.exakt
         ? `<div class="sub" title="Kurzzeit „keine“: gelöscht wird alles vor heute 0:00. Die Zeilen von heute folgen in einem späteren Lauf.">⏳ ${esc(w.regel)}: ${zahl(w.zeilen)} Zeilen von ${mzahl(w.entitaeten, "Entität", "Entitäten")} sind von heute – folgen ab morgen.</div>`
         : `<div class="sub" title="Kurzzeit „keine“: Der Löschlauf löscht frühestens ab 1 Tag (keep_days 1). Jüngere Zeilen folgen in einem späteren Lauf.">⏳ ${esc(w.regel)}: ${zahl(w.zeilen)} Zeilen von ${mzahl(w.entitaeten, "Entität", "Entitäten")} sind jünger als 1 Tag – folgen im nächsten Lauf (Untergrenze 1 Tag).</div>`).join("")}
-      ${bText}
+      <div class="nur-experte">${bText}</div>
       ${nicht ? `<div class="stufeb" style="font-size:12px"><b>Nicht in diesem Lauf:</b> ${nicht}</div>` : ""}
-      <div class="sub"><b>Was gelöscht wird:</b> nur nach aktiven Regeln und nur, was älter ist als deren Vorhaltezeit.
+      <div class="sub nur-experte"><b>Was gelöscht wird:</b> nur nach aktiven Regeln und nur, was älter ist als deren Vorhaltezeit.
         <b>${WNAME.kurzzeit}</b>: die States über ${p.exakt ? "HAs Purge für Entitäten (rs_db_hygiene.purge_states, bis lokale Mitternacht)" : "recorder.purge_entities"} – ihre nicht mehr benutzten Attribute fallen dabei mit weg, Attribute anderer Entitäten bleiben –,
         die 5-Min-Statistik über die Integration RS DB Hygiene. <b>${WNAME.langzeit}</b> und <b>${EV_NAME}</b> ebenfalls über die Integration.
         <b>Was HA selbst löscht:</b> States, Attribute, 5-Min-Statistik und Events älter als purge_keep_days (${tageJahre(p.purge_keep_days)}) beim Purge des Recorders (auto_purge bzw. recorder.purge);
         eine längere Kurzzeit wirkt deshalb hier nicht. Die Langzeitstatistik löscht HA nie.
         Nicht umkehrbar – bei Bedarf vorher ein HA-Backup mit Datenbank anlegen.</div>
+      ${klartextHtml(p.klartext, p.regel_namen) ? "" : `<div class="nur-einfach">Zurzeit gibt es nichts zu löschen.</div>`}
       ${vu}${gm}${hu}
       ${zg}
       ${ris}
@@ -7857,7 +7927,7 @@ async function starteLoeschen() {
   // nur nennen, was wirklich gelöscht wird; Knopf „Starten“
   const zb = p.summe.zeilen_b_lauf || p.summe.zeilen_b || {}, b = p.stufe_b ? (p.auftraege_b || []).filter(a => !["nächster Lauf", "übersprungen"].includes(a.art_lauf)) : [];
   const teile = [];
-  if (p.summe.zeilen_states) teile.push(`• States: ca. ${zahl(p.summe.zeilen_states)} Zeilen von ${mzahl(p.summe.entitaeten, "Entität", "Entitäten")} (${mzahl(p.summe.aufrufe, "Aufruf", "Aufrufe")} ${p.exakt ? "rs_db_hygiene.purge_states bis lokale Mitternacht" : "recorder.purge_entities"}, keep_days ${p.gruppen.map(g => g.keep_days).join(", ")})`);
+  if (p.summe.zeilen_states) teile.push(`• Einzelwerte (States): ca. ${zahl(p.summe.zeilen_states)} Zeilen von ${mzahl(p.summe.entitaeten, "Entität", "Entitäten")} (${mzahl(p.summe.aufrufe, "Aufruf", "Aufrufe")} ${p.exakt ? "rs_db_hygiene.purge_states bis lokale Mitternacht" : "recorder.purge_entities"}, keep_days ${p.gruppen.map(g => g.keep_days).join(", ")})`);
   if (p.summe.zeilen_states && p.summe.attr_bekannt && p.summe.attr_zeilen) {
     const n = p.entitaeten.filter(c => c.keep_days && c.attr_zeilen).length;
     teile.push(`• Attributzeilen: ca. ${zahl(p.summe.attr_zeilen)} aus ${mzahl(n, "Entität", "Entitäten")} (werden mit den States gelöscht)`);
@@ -7867,7 +7937,9 @@ async function starteLoeschen() {
     if (l.length && zb[art]) teile.push(`• ${name}: ca. ${zahl(l.reduce((s, a) => s + (a.zeilen_lauf ?? a.zeilen), 0))} Zeilen in ${mzahl(l.length, "Auftrag", "Aufträgen")} (${l.slice(0, 3).map(a => a.name).join(", ")}${l.length > 3 ? " …" : ""})`);
   }
   if (p.stufe_b && p.summe.attr_getrennt) teile.push(`• Attribute: ca. ${zahl(p.summe.attr_getrennt)} Attributzeilen von ${mzahl(p.summe.attr_getrennt_entitaeten, "Entität", "Entitäten")} werden gelöscht – die States bleiben erhalten; ihre Attribute verlieren nur die States, deren Attributzeile danach frei wird (rs_db_hygiene.purge, Tabelle states_attribute)`);
-  const text = `Umfang: ${umfang}\nGelöscht werden ca. ${zahl(p.summe.zeilen + (p.stufe_b ? p.summe.attr_getrennt || 0 : 0))} Zeilen:\n${teile.join("\n")}\n\n` +
+  const klar = p.klartext.gruppen.length ? klartextSaetze(p.klartext, p.regel_namen).join("\n\n") + "\n\n" : "";
+  const gross = grossSatz(S.einfach?.umfang || (await api("einfach").catch(() => null))?.umfang);
+  const text = `${klar}${gross ? "⚠ " + gross + "\n\n" : ""}Umfang: ${umfang}\nGelöscht werden ca. ${zahl(p.summe.zeilen + (p.stufe_b ? p.summe.attr_getrennt || 0 : 0))} Zeilen:\n${teile.join("\n")}\n\n` +
     `Das lässt sich nicht rückgängig machen. Vor jedem Paket wird nachgezählt; gelöscht werden höchstens ${obergrenzeText(p)}` +
     (p.summe.ausnahmen ? ` – außer bei ${zahl(p.summe.ausnahmen)} Entitäten mit bestätigter Ausnahme (je ihr ältester Tag)` : "") + "." +
     ((p.risiken || []).length ? `\n\nRisiken:\n${p.risiken.map(x => "⚠ " + x.text).join("\n")}` : "") + "\n\nLöschlauf starten?";
@@ -9375,10 +9447,12 @@ document.querySelector(".hilfe")?.addEventListener("click", ev => {
 $("#tabs").addEventListener("click", ev => {
   const b = ev.target.closest("button[data-tab]"); if (!b) return;
   document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("an", x === b));
-  ["ent", "events", "opt", "regeln", "probe", "lts", "dash", "ana", "loeschen", "protokoll", "hilfe"].forEach(t => $("#tab-" + t).hidden = t !== b.dataset.tab);
+  if (istEinfach() && !EINFACH_TABS.includes(b.dataset.tab)) setzeAnsicht(false, false);   // Verweise auf Experten-Reiter bleiben erreichbar
+  ["start", "ent", "events", "opt", "regeln", "probe", "lts", "dash", "ana", "loeschen", "protokoll", "hilfe"].forEach(t => $("#tab-" + t).hidden = t !== b.dataset.tab);
   document.querySelectorAll("[data-leiste]").forEach(l => l.hidden = l.dataset.leiste !== b.dataset.tab);
   zeigeChips();
   zeigeAuswahl(); zeigeAuswahlEnt(); zeigeAuswahlEv(); zeigeAuswahlOpt();
+  if (b.dataset.tab === "start") ladeStart();
   if (b.dataset.tab === "lts") ladeLts();
   if (b.dataset.tab === "probe") Vorh.neu();
   if (b.dataset.tab === "dash") ladeDash();
@@ -9398,7 +9472,8 @@ $("#btnAnalyse").onclick = async () => {
   const d = standDaten(S.status || {});
   const dauer = d && d.dauer ? ` Zuletzt dauerten beide zusammen ${dauerText(d.dauer)}.` : " Das dauert etwa 5–10 Minuten.";
   const stand = d ? `\n\nBisheriger Stand:\n${d.tip}` : "";
-  if (await frage("Analyse starten", `Liest erst die Kennzahlen neu ein und direkt danach alle States für die Attribute – beides nur lesend.${dauer}${stand}\n\nStarten?`, "Starten"))
+  const gross = grossSatz((await api("einfach").catch(() => null))?.umfang);
+  if (await frage("Analyse starten", `${gross ? "⚠ " + gross + "\n\n" : ""}Liest erst die Kennzahlen neu ein und direkt danach alle States für die Attribute – beides nur lesend.${dauer}${stand}\n\nStarten?`, "Starten"))
     starteJob("beide");
 };
 
@@ -9411,11 +9486,183 @@ async function ladeAlles(regelnAuch = true) {
   if (!$("#tab-dash").hidden) ladeDash();   // nach einer Analyse frischer Stand
   if (!$("#tab-ana").hidden) ladeAna();
   if (!$("#tab-lts").hidden) ladeLts();   // nach Löschlauf und Analyse frischer Stand
+  if (!$("#tab-start").hidden) ladeStart();
 }
 T.opt.daten([]); T.probe.daten([]); T.lts.daten([]); T.events.daten([]); T.loesch.daten([]); T.laeufe.daten([]); T.summe.daten([]);
 // Wartesignal ausblenden, sobald die ersten Tabellen da sind (auch bei einem Fehler, damit nichts hängen bleibt)
 const wartenAus = () => { const w = $("#warten"); if (!w) return; w.classList.add("weg"); setTimeout(() => w.remove(), 500); };
 setTimeout(wartenAus, 120000);   // Notausgang
+// ---- Einfache Ansicht: „Dein nächster Schritt“, Vorlagen und Klartext zum Löschen ----
+const EINFACH_TABS = ["start", "opt", "loeschen", "hilfe"];
+const istEinfach = () => document.documentElement.classList.contains("einfach");
+function setzeAnsicht(einfach, merken = true) {
+  document.documentElement.classList.toggle("einfach", einfach);
+  if (merken) speicher.schreib("dbh_ansicht", einfach ? "einfach" : "experte");
+  const b = $("#btnAnsicht");
+  b.textContent = einfach ? "Expertenansicht" : "Einfache Ansicht";
+  b.title = einfach ? "Alle Reiter, Kennzahlen und Fachangaben zeigen" : "Nur Übersicht, Vorschläge und Löschen zeigen";
+}
+setzeAnsicht(speicher.lies("dbh_ansicht", "einfach") !== "experte", false);
+$("#btnAnsicht").onclick = () => {
+  setzeAnsicht(!istEinfach());
+  if (!istEinfach()) $("#banner details")?.setAttribute("open", "");
+  const an = $("#tabs button.an")?.dataset.tab;
+  const ziel = istEinfach() && !EINFACH_TABS.includes(an) ? "start" : an;
+  document.querySelector(`#tabs button[data-tab="${ziel}"]`).click();
+};
+// Je Datenart ganze Sätze (nicht zusammengesetzt), damit die Übersetzung sie als Ganzes trifft
+const KLAR = {
+  einzel: {
+    ohne: (menge, regel, tage, n, bisher) => tage ? `Von ${menge} ohne eigene Regel werden die Einzelwerte, die älter als ${tage} sind, endgültig gelöscht (ca. ${n} Einträge). ${bisher}`
+      : `Von ${menge} ohne eigene Regel werden alle Einzelwerte endgültig gelöscht (ca. ${n} Einträge). ${bisher}`,
+    regel: (menge, regel, tage, n, bisher) => tage ? `Von ${menge} der Regel ${regel} werden die Einzelwerte, die älter als ${tage} sind, endgültig gelöscht (ca. ${n} Einträge). ${bisher}`
+      : `Von ${menge} der Regel ${regel} werden alle Einzelwerte endgültig gelöscht (ca. ${n} Einträge). ${bisher}`,
+  },
+  fuenfmin: {
+    ohne: (menge, regel, tage, n, bisher) => tage ? `Von ${menge} ohne eigene Regel werden die 5-Minuten-Werte, die älter als ${tage} sind, endgültig gelöscht (ca. ${n} Einträge). ${bisher}`
+      : `Von ${menge} ohne eigene Regel werden alle 5-Minuten-Werte endgültig gelöscht (ca. ${n} Einträge). ${bisher}`,
+    regel: (menge, regel, tage, n, bisher) => tage ? `Von ${menge} der Regel ${regel} werden die 5-Minuten-Werte, die älter als ${tage} sind, endgültig gelöscht (ca. ${n} Einträge). ${bisher}`
+      : `Von ${menge} der Regel ${regel} werden alle 5-Minuten-Werte endgültig gelöscht (ca. ${n} Einträge). ${bisher}`,
+  },
+  stunden: {
+    ohne: (menge, regel, tage, n, bisher) => tage ? `Von ${menge} ohne eigene Regel werden die Stundenwerte, die älter als ${tage} sind, endgültig gelöscht (ca. ${n} Einträge). ${bisher}`
+      : `Von ${menge} ohne eigene Regel werden alle Stundenwerte endgültig gelöscht (ca. ${n} Einträge). ${bisher}`,
+    regel: (menge, regel, tage, n, bisher) => tage ? `Von ${menge} der Regel ${regel} werden die Stundenwerte, die älter als ${tage} sind, endgültig gelöscht (ca. ${n} Einträge). ${bisher}`
+      : `Von ${menge} der Regel ${regel} werden alle Stundenwerte endgültig gelöscht (ca. ${n} Einträge). ${bisher}`,
+  },
+  events: {
+    ohne: (menge, regel, tage, n, bisher) => tage ? `Von ${menge} ohne eigene Regel werden die Ereignisse, die älter als ${tage} sind, endgültig gelöscht (ca. ${n} Einträge). ${bisher}`
+      : `Von ${menge} ohne eigene Regel werden alle Ereignisse endgültig gelöscht (ca. ${n} Einträge). ${bisher}`,
+    regel: (menge, regel, tage, n, bisher) => tage ? `Von ${menge} der Regel ${regel} werden die Ereignisse, die älter als ${tage} sind, endgültig gelöscht (ca. ${n} Einträge). ${bisher}`
+      : `Von ${menge} der Regel ${regel} werden alle Ereignisse endgültig gelöscht (ca. ${n} Einträge). ${bisher}`,
+  },
+  attribute: {
+    ohne: (menge, regel, tage, n, bisher) => tage ? `Von ${menge} ohne eigene Regel werden die Zusatzangaben, die älter als ${tage} sind, endgültig gelöscht (ca. ${n} Einträge). ${bisher}`
+      : `Von ${menge} ohne eigene Regel werden alle Zusatzangaben endgültig gelöscht (ca. ${n} Einträge). ${bisher}`,
+    regel: (menge, regel, tage, n, bisher) => tage ? `Von ${menge} der Regel ${regel} werden die Zusatzangaben, die älter als ${tage} sind, endgültig gelöscht (ca. ${n} Einträge). ${bisher}`
+      : `Von ${menge} der Regel ${regel} werden alle Zusatzangaben endgültig gelöscht (ca. ${n} Einträge). ${bisher}`,
+  },
+};
+const klarDauer = t => t == null ? "–" : t === 1 ? "1 Tag" : tageJahre(t);
+// Ein Satz je Gruppe (Datenart, Regel); die Zahlen kommen aus dem Löschplan bzw. dem Probelauf der App
+function klartextSatz(g, pkd, namen = {}) {
+  const menge = g.art === "events" ? mzahl(g.entitaeten, "Ereignisart", "Ereignisarten") : mzahl(g.entitaeten, "Entität", "Entitäten");
+  const bisher = g.art === "stunden" ? "Stundenwerte löscht Home Assistant von sich aus nie."
+    : S.status?.pruefung?.auto_purge === false ? "Heute löscht Home Assistant sie nicht von selbst (auto_purge ist aus)."
+    : `Heute behält Home Assistant sie ${klarDauer(pkd)}.`;
+  const regel = `${g.regel} „${namen[g.regel] || g.regel}“`;
+  return KLAR[g.art][g.ohne_eigene_regel ? "ohne" : "regel"](menge, regel, g.tage ? klarDauer(g.tage) : "", zahl(g.zeilen), bisher);
+}
+function klartextSaetze(k, namen) {
+  const s = k.gruppen.map(g => klartextSatz(g, k.pkd, namen));
+  const e = k.gruppen.find(g => g.art === "einzel" && g.tage);
+  if (e) s.push(`Beispiel Stromzähler: Für Tage, die älter als ${klarDauer(e.tage)} sind, zeigt der Verlauf danach nur noch Stundenwerte. Bei Entitäten ohne Stundenwerte (z. B. Schalter) bleibt für diese Tage nichts.`);
+  return s;
+}
+const klartextHtml = (k, namen) => !k || !k.gruppen.length ? "" :
+  `<div class="klartext"><b>⚠ Das wird gelöscht – und zwar endgültig:</b><ul>${klartextSaetze(k, namen).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+// Ganze Sätze je Fall: MariaDB belastet einen Datenbankserver, SQLite liegt auf dem Gerät von Home Assistant
+function grossSatz(u) {
+  if (!u?.gross) return "";
+  const grund = u.zeilen >= u.grenze_zeilen ? `Deine Datenbank ist groß (rund ${zahl(Math.round(u.zeilen / 1e6))} Millionen Einzelwerte).`
+    : u.bytes >= u.grenze_bytes ? `Deine Datenbank ist groß (${gb(u.bytes)}).` : "Die letzte Analyse dauerte länger als eine Stunde.";
+  return `${grund} ${u.mariadb ? "Das dauert voraussichtlich Stunden und belastet den Datenbankserver." : "Das dauert voraussichtlich Stunden und belastet Home Assistant."}`;
+}
+const SCHRITT = {
+  datenbank: { name: "Datenbank verbunden", knopf: "Anleitung zur Einrichtung",
+    text: "Die App findet die Datenbank von Home Assistant noch nicht. Trage sie in der Konfiguration der App ein." },
+  analyse: { name: "Analyse fertig", knopf: "Analyse starten",
+    text: "Die App zählt, was in der Datenbank liegt. Dabei wird nur gelesen, nichts verändert." },
+  regeln: { name: "Regeln geprüft", knopf: "Aufbewahrung wählen",
+    text: "Lege fest, wie lange du Details sehen möchtest – oder behalte deine bisherigen Regeln." },
+  backup: { name: "Backup vorhanden", knopf: "Backup bestätigen",
+    text: "Gelöschte Daten holt nur ein Backup zurück. Prüfe, dass du ein aktuelles Backup mit der Datenbank hast." },
+  probelauf: { name: "Probelauf angesehen", knopf: "Probelauf ansehen",
+    text: "Sieh dir an, was der nächste Löschlauf entfernen würde. Dabei wird nichts gelöscht." },
+  freigabe: { name: "Löschen freigegeben", knopf: "So gibst du das Löschen frei",
+    text: "Der Hauptschalter in der Konfiguration der App ist noch aus. Erst mit ihm kann gelöscht werden." },
+};
+async function ladeStart() {
+  const box = $("#sKarte");
+  try {
+    const l = await api("einfach"); S.einfach = l;
+    const n = l.naechster, s = SCHRITT[n];
+    const liste = l.schritte.map((x, i) => `<li class="${x.fertig ? "fertig" : x.id === n ? "jetzt" : ""}">${x.fertig ? "✓" : i + 1 + "."} <span>${esc(SCHRITT[x.id].name)}</span></li>`).join("");
+    const gross = grossSatz(l.umfang);
+    box.innerHTML = `<h2>${n ? "Dein nächster Schritt" : "Alles vorbereitet"}</h2><ol class="schritte">${liste}</ol>
+      <p>${esc(n ? s.text : "Alle Schritte sind erledigt. Im Reiter „Löschen“ startest du den Lauf selbst.")}</p>
+      ${gross && (n === "analyse" || !n || n === "probelauf") ? `<p class="risiko">⚠ ${esc(gross)}</p>` : ""}
+      <button class="primaer" id="sKnopf" ${n === "analyse" && l.analyse_laeuft ? "disabled" : ""}>${esc(n === "analyse" && l.analyse_laeuft ? "Analyse läuft …" : n ? s.knopf : "Zum Löschen")}</button>`;
+    $("#sKnopf").onclick = () => schrittAktion(n);
+    document.documentElement.classList.toggle("schritt-analyse", n === "analyse");
+    ladeVorlagen(l);
+  } catch (e) { box.innerHTML = `<div class="fehler">${esc(e.message)}</div>`; }
+}
+const zumReiter = t => document.querySelector(`#tabs button[data-tab="${t}"]`).click();
+async function bestaetige(schritt) {
+  try { await postJson("einfach/bestaetigen", { schritt }); } catch (e) { meldung("Speichern fehlgeschlagen", e.message); }
+  ladeStart();
+}
+async function schrittAktion(n) {
+  if (!n) return zumReiter("loeschen");
+  if (n === "datenbank") { zumReiter("hilfe"); return springeHilfe("h-faq-erstinbetrieb"); }
+  if (n === "analyse") return $("#btnAnalyse").onclick();
+  if (n === "regeln") return $("#sVorlagen").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (n === "backup") {
+    const maria = S.einfach?.mariadb ? "\n\nDeine Daten liegen in MariaDB: Prüfe, dass das Backup auch diese Datenbank enthält (MariaDB-App bzw. eigener Datenbankserver). Die Datensicherung von Home Assistant allein genügt bei einem externen Server nicht." : "";
+    if (await frage("Backup vorhanden?", `Ein gelöschter Wert lässt sich nur aus einem Backup zurückholen.\n\nPrüfe in Home Assistant unter Einstellungen → System → Backups, ob es ein aktuelles Backup mit Datenbank gibt.${maria}\n\nDie App kann das nicht selbst prüfen. Die Bestätigung gilt sieben Tage.`, "Ja, ich habe ein Backup")) bestaetige("backup");
+    return;
+  }
+  if (n === "probelauf") {
+    let p;
+    try { p = await api("loeschen/plan"); } catch (e) { return meldung("Probelauf nicht möglich", e.message); }
+    const s = p.klartext.gruppen.length ? klartextSaetze(p.klartext, p.regel_namen).join("\n\n")
+      : "Nach den aktiven Regeln gibt es zurzeit nichts zu löschen.";
+    if (await frage("Probelauf – es wird nichts gelöscht", s, "Habe ich gelesen")) bestaetige("probelauf");
+    return;
+  }
+  if (n === "freigabe") meldung("Löschen freigeben", `Öffne in Home Assistant ${SCHALTER_ORT} und schalte „Löschen freigegeben“ ein. Die App kann den Schalter nicht selbst umlegen.\n\nDie „Automatik“ bleibt davon unberührt: Solange sie aus ist, löscht nur dein Klick im Reiter „Löschen“.`);
+}
+const VORLAGE_TEXT = { vorsichtig: ["Vorsichtig", "Details ein Jahr lang sehen"], ausgewogen: ["Ausgewogen", "Details drei Monate lang sehen"],
+  sparsam: ["Sparsam", "Details einen Monat lang sehen"] };
+let vorlagenWahl = null;
+async function ladeVorlagen(lage) {
+  const box = $("#sVorlagen");
+  if (!lage.analyse_zeit) { box.innerHTML = `<h2>Wie lange möchtest du Details sehen?</h2><p class="sub">Die Auswahl erscheint, sobald die erste Analyse fertig ist.</p>`; return; }
+  let v;
+  try { v = await api("einfach/vorlagen"); } catch (e) { box.innerHTML = `<div class="fehler">${esc(e.message)}</div>`; return; }
+  const wahl = vorlagenWahl || v.vorgabe;
+  const karte = p => {
+    const [name, satz] = VORLAGE_TEXT[p.id];
+    const eigene = p.gruppen.filter(g => g.ohne_eigene_regel);
+    const weg = p.aendert_nichts ? [`An den Einzelwerten ändert diese Vorlage nichts: Die App löscht nur, was kürzer als die Vorhaltezeit des Recorders (${klarDauer(p.pkd)}) aufbewahrt werden soll.`]
+      : eigene.length ? eigene.map(g => klartextSatz(g, p.pkd)) : ["Zurzeit fällt nichts weg: So alte Einzelwerte gibt es noch nicht."];
+    return `<label class="vorlage"><input type="radio" name="vorlage" value="${p.id}" ${p.id === wahl ? "checked" : ""}> <b>${esc(name)}</b>${p.id === v.vorgabe ? ` <span class="chip">Vorgabe</span>` : ""}
+      <span>${esc(satz)}</span><span>Erwartete Größe: <b>${gbmb(p.prognose_bytes)}</b></span>${weg.map(x => `<span class="sub">${esc(x)}</span>`).join("")}</label>`;
+  };
+  box.innerHTML = `<h2>Wie lange möchtest du Details sehen?</h2>
+    <p class="sub">Die Vorlage gilt für alles ohne eigene Regel. Stundenwerte bleiben immer erhalten, deine anderen Regeln gehen vor. Erwartete Größe mit den heutigen Regeln: ${gbmb(v.heute_bytes)}.</p>
+    <div class="vorlagen">${v.profile.map(karte).join("")}</div>
+    <div class="knopfreihe"><button id="sUebernehmen">Vorlage übernehmen …</button>
+      <button id="sBehalten">Meine Regeln behalten</button><button id="sRegeln">Regeln einzeln ansehen</button></div>`;
+  box.querySelectorAll("[name=vorlage]").forEach(i => i.onchange = () => { vorlagenWahl = i.value; });
+  $("#sRegeln").onclick = () => zumReiter("regeln");
+  $("#sBehalten").onclick = async () => {
+    if (await frage("Regeln behalten", `Es bleiben ${mzahl(lage.aktive_regeln, "aktive Regel", "aktive Regeln")}. Damit gilt der Schritt „Regeln geprüft“ als erledigt, bis sich die Regeln ändern.`, "Behalten")) bestaetige("regeln");
+  };
+  $("#sUebernehmen").onclick = async () => {
+    const p = v.profile.find(x => x.id === (vorlagenWahl || v.vorgabe));
+    const saetze = p.gruppen.length ? klartextSaetze(p, {}).join("\n\n") : "Nach dieser Vorlage gibt es zurzeit nichts zu löschen.";
+    const auto = v.loeschen_freigegeben && v.automatik_freigegeben
+      ? "\n\n⚠ Die Automatik ist freigegeben: Der nächste Löschlauf aus Home Assistant löscht nach den neuen Regeln, ohne weitere Rückfrage."
+      : "\n\nMit dem Übernehmen wird noch nichts gelöscht.";
+    if (!await frage(`Vorlage „${VORLAGE_TEXT[p.id][0]}“ übernehmen?`, `Die Regel HA:standard wird aktiv: Einzelwerte ${klarDauer(p.tage)}, Stundenwerte unbegrenzt. Die bisherigen Regeln werden vorher gesichert.\n\n${saetze}${auto}`, "Übernehmen")) return;
+    try { await postJson("einfach/vorlage", { profil: p.id, bestaetigt: true, version: v.version }); }
+    catch (e) { return meldung("Nicht übernommen", e.message); }
+    await ladeAlles();
+    ladeStart();
+  };
+}
 // Links aus der Statusmail (…/<slug>?reiter=regeln&filter=…). HA reicht Pfad und Parameter nicht in das
 // Ingress-iframe weiter, behält sie aber in der Adresse des HA-Fensters – die App liest sie dort (gleiche Herkunft), sonst aus der
 // eigenen Adresse (App direkt geöffnet). Nur bekannte Reiter und Filter wirken; einmal je Laden der Seite.
@@ -9521,7 +9768,7 @@ async function springeZuLink() {
     if (z.filter === "umbenannt") toteDialog(true);
   } else if (z.reiter === "opt" && Object.hasOwn(OPT_ART, z.filter || "")) sprungTabelle(T.opt, { art: OPT_ART[z.filter] });
 }
-I18N.bereit.then(ladeStatus).then(s => { jobWar = !!(s && (s.job || !s.analyse?.analyse_zeit)); ladeAlles().finally(() => { wartenAus(); springeZuLink(); }); pruefe(); });
+I18N.bereit.then(ladeStatus).then(s => { if (istEinfach()) zumReiter("start"); jobWar = !!(s && (s.job || !s.analyse?.analyse_zeit)); ladeAlles().finally(() => { wartenAus(); springeZuLink(); }); pruefe(); });
 
 // eigene Tooltip-Anzeige „Thema: Inhalt“
 // Liest beim Überfahren den Text aus title, nimmt title solange weg (kein Browser-Tooltip) und setzt ihn danach zurück –

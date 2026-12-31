@@ -70,7 +70,8 @@ PORTION_IDS = 50   # metadata_id je Abfrage in den Tageszahlen (nur MariaDB)
 _ATTR_PHASE = {
     "states": "States-Attribute lesen",
     "entities": "Neueste States je Entität lesen",
-    "aggregate": "Zuordnungen und freie Attribute auswerten",
+    "aggregate": "Zuordnungen auswerten (Durchgang 1 von 2)",
+    "free": "Freie Attribute ermitteln (Durchgang 2 von 2)",
     "save": "Ergebnis speichern",
     "publish": "Ergebnis bereitstellen",
 }
@@ -139,8 +140,8 @@ def attribut_status(attr_pfad):
         pct = min(99, int(100 * state["state_cursor"] / state["high_state"]))
     elif phase == "entities" and state["high_entity"]:
         pct = min(99, int(100 * state["entity_cursor"] / state["high_entity"]))
-    elif phase in ("aggregate", "save") and state["group_total"]:
-        done = state["group_rows"] if phase == "aggregate" else state["output_rows"]
+    elif phase in ("aggregate", "free", "save") and state["group_total"]:
+        done = state["output_rows"] if phase == "save" else state["group_rows"]
         pct = min(99, int(100 * done / state["group_total"]))
     return {
         "run_id": state["run_id"], "mode": state["mode"], "status": state["status"],
@@ -154,6 +155,28 @@ def attribut_status(attr_pfad):
         "resume_count": state["resume_count"], "error_code": state["error_code"],
         "resumable": _fortsetzbar(state["status"], state["error_code"]),
     }
+
+
+def attribut_fortschritt_text(f, zahl):
+    """Fortschritt der Attribut-Analyse für die Protokollzeile. f = FORTSCHRITT, zahl = Zahlformat.
+
+    Je Phase zählt, was gerade läuft: beim Lesen die States, beim Auswerten die Zuordnungen, beim Speichern die
+    Ergebniszeilen – sonst stünde dort während der Auswertung dauerhaft „99 %“ der längst gelesenen States."""
+    phase, schritt = f.get("phase"), f.get("schritt", "")
+    if phase in ("aggregate", "free"):
+        fertig, gesamt, was = f.get("gruppen") or 0, f.get("gruppen_gesamt") or 0, "Zuordnungen"
+    elif phase in ("save", "publish"):
+        fertig, gesamt, was = f.get("output") or 0, f.get("gruppen_gesamt") or 0, "Ergebniszeilen"
+    elif phase == "entities":
+        fertig, gesamt, was = f.get("entities") or 0, 0, "Entitäten"
+    else:
+        text = f"{schritt}: {zahl(f.get('zeilen') or 0)} States in {zahl(f.get('seiten') or 0)} Seiten"
+        if f.get("limit"):
+            text += f" ({min(99, 100 * (f.get('cursor') or 0) // f['limit'])} %)"
+        return text
+    if not gesamt:
+        return f"{schritt}: {zahl(fertig)} {was}"
+    return f"{schritt}: {zahl(fertig)} von {zahl(gesamt)} {was} ({min(99, 100 * fertig // gesamt)} %)"
 
 
 def attribut_resume_verfuegbar(db_pfad, attr_pfad):
@@ -885,9 +908,11 @@ def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, m
             if phase in ("aggregate", "free"):
                 rows = c.execute(
                     "SELECT attributes_id, metadata_id, first_ts, last_ts, bytes FROM attr_groups "
-                    "WHERE attributes_id > ? OR (attributes_id = ? AND metadata_id > ?) "
+                    # Row-Value-Vergleich: SQLite springt damit im Primärschlüssel direkt zum Cursor. Die frühere
+                    # OR-Form las den Index bei jeder Seite von vorn (bei Millionen Zuordnungen quadratischer Aufwand).
+                    "WHERE (attributes_id, metadata_id) > (?, ?) "
                     "ORDER BY attributes_id, metadata_id LIMIT ?",
-                    (state["group_aid"], state["group_aid"], state["group_mid"], state["chunk_size"])).fetchall()
+                    (state["group_aid"], state["group_mid"], state["chunk_size"])).fetchall()
                 if not rows:
                     if phase == "aggregate":
                         speichern("free", group_aid=0, group_mid=0, group_rows=0)

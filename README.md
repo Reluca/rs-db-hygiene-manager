@@ -132,6 +132,10 @@ Before every sharp deletion run, the app tests the connection, Recorder schema a
 
 **Large MariaDB databases (fork):** if the analysis stops with MariaDB error 1969, raise `mariadb_timeout_s` (120–3600 seconds, default 120) in the app configuration. The daily row counts of `states`, `statistics` and `statistics_short_term` are read in portions of 50 `metadata_id`s, and the status display shows the portion. To install this fork's app, add the repository `https://github.com/Reluca/rs-db-hygiene-manager#mariadb-hybrid-adapter` to the App Store.
 
+**Very large databases (100 million states and more):** plan for long runs and noticeable load on the database server. In one test with about 129 million states on MariaDB, the attribute analysis had not finished after more than three hours. While it runs, queries from Home Assistant (history, logbook) may become slower, a server with little memory may struggle, and single queries can hit the time limit and stop the analysis. The analysis only reads. Before you start: give the database server enough memory, raise `mariadb_timeout_s`, start at a quiet time, and consider switching off `attribut_analyse_nachts` so that the run does not repeat every night.
+
+**Simple view:** the app starts with a short checklist ("your next step"), three retention templates and plain-language warnings before anything is deleted. All other tabs are one click away ("Expert view"). Nothing is deleted or enabled without your confirmation.
+
 **Daily analysis:** `analyse_nachts`, `analyse_uhrzeit` (default `23:55`) and `attribut_analyse_nachts` switch the daily run and its attribute analysis. Without them nothing changes.
 
 **MariaDB privileges:** grant the analysis account `SELECT` on the Home Assistant Recorder database (including `information_schema` visibility for that schema). It does not need `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `LOCK TABLES` or `PROCESS`. The Home Assistant Recorder's own configured MariaDB account remains responsible for writes. For least privilege, use a separate read-only user in `db_analyse_benutzer` / `db_analyse_passwort`.

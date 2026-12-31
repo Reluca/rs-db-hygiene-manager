@@ -32,6 +32,7 @@ import bestand
 import bytewerte
 import datenbank
 import db_pruefung
+import einfach
 import eventsplit
 import herkunft
 import kompatibilitaet as kompat
@@ -74,6 +75,7 @@ AUFZEICHNUNG = os.path.join(DATA, "aufzeichnung.json")          # Vom Recorder a
 LAEUFE_SUMME = os.path.join(DATA, "laeufe_summe.json")
 VORLAGE = os.path.join(APP_DIR, "regeln_vorlage.json")
 SICHERUNGEN = os.path.join(DATA, "regeln_sicherungen")
+MERKER = os.path.join(DATA, "einfach.json")   # Bestätigungen der Checkliste
 VORLAUF_QUITT = os.path.join(DATA, "vorlauf_quittiert.json")   # Quittierte Vorlauf-Warnungen {schlüssel: Zeitpunkt}
 WIEDERHERSTELLUNG = os.path.join(DATA, "wiederherstellung.json")      # gemerkter Backup-Ordner und Protokoll der Übernahmen
 SICHERUNGEN_WH = os.path.join(DATA, "wiederherstellung_sicherungen")   # vor dem Ersetzen gesicherte Stundenwerte
@@ -146,6 +148,14 @@ class Zustand:
                     alt.pop(next(iter(alt)))
                 self._pl_cache = {**alt, schluessel: erg}
             return self._pl_cache[schluessel]
+
+    def probelauf_mit(self, regel_daten, ziel):
+        """Probelauf für ein Regelwerk, das (noch) nicht gespeichert ist (Vorlagen); gleiche Zustandsdateien und Sperre
+        wie probelauf(), damit der Modulzustand der Regeltypen zum Gespeicherten passt."""
+        verwendet, verwendet_info, _stempel = self.verwendung_stempel()
+        with self._rechnen:
+            return probelauf.rechne(CACHE, ATTR, regel_daten, ziel, False, halten_pfad=HALTEN,
+                                    unbenutzt_pfad=UNBENUTZT_HALTEN, verwendet=verwendet, verwendet_info=verwendet_info)
 
     def verlauf(self, ziel, passiv):
         if not os.path.exists(CACHE):
@@ -294,10 +304,7 @@ async def _herzschlag(art):
         if art == "beide":
             teil = " – Schritt 2/2 Attribut-Analyse" if (Z.job or {}).get("schritt") == "attribute" else " – Schritt 1/2 Analyse"
         if f.get("art") == "attribute":
-            n, limit = f.get("zeilen") or 0, f.get("limit") or 0
-            mehr = f"{f.get('schritt', '')}: {loeschen.zahl_text(n)} States in {loeschen.zahl_text(f.get('seiten') or 0)} Seiten"
-            if limit:
-                mehr += f" ({min(99, 100 * (f.get('cursor') or 0) // limit)} %)"
+            mehr = analyse.attribut_fortschritt_text(f, loeschen.zahl_text)
         elif f.get("schritt"):
             mehr = f"Schritt {f.get('nr')}/{f.get('von')} {f.get('schritt')}"
             if f.get("portionen"):
@@ -1254,6 +1261,117 @@ async def export_csv(request):
                         headers={"Content-Disposition": f"attachment; filename={name}"})
 
 
+_UMFANG = {"zeit": 0, "wert": (None, None)}
+
+
+def _db_umfang():
+    """(Einzelwerte geschätzt, Bytes) der Recorder-Datenbank, 10 min zwischengespeichert; unbekannt = None.
+    Billig: MariaDB aus information_schema, SQLite nur die Dateigröße."""
+    if time.time() - _UMFANG["zeit"] < 600:
+        return _UMFANG["wert"]
+    zeilen = bytes_ = None
+    try:
+        pfad = _db_pfad()
+        if pfad == "mariadb":
+            con = datenbank.oeffne(pfad)
+            try:
+                groessen = con.sizes()
+            finally:
+                con.close()
+            zeilen = (groessen.get("states") or {}).get("zeilen_geschaetzt")
+            bytes_ = sum(v["daten"] + v["indizes"] for v in groessen.values())
+        else:
+            bytes_ = os.path.getsize(pfad)
+    except Exception as error:  # noqa: BLE001 – ohne Größe nur kein Hinweis
+        _LOG.info("Größe der Datenbank nicht ermittelt (%s)", type(error).__name__)
+    _UMFANG.update(zeit=time.time(), wert=(zeilen, bytes_))
+    return zeilen, bytes_
+
+
+def _info_analyse():
+    info = _info(CACHE)
+    zeit = float(info.get("analyse_zeit") or 0)
+    dauer = float(info.get("analyse_dauer_s") or 0) + float(_info(ATTR).get("analyse_dauer_s") or 0)
+    return zeit, dauer or None
+
+
+async def einfach_lage(_request):
+    """Startseite der einfachen Ansicht: Checkliste, nächster Schritt und Hinweis bei großer Datenbank."""
+    zeit, dauer = await asyncio.to_thread(_info_analyse)
+    db_status = datenbank.konfiguration_status()
+    zeilen, bytes_ = await asyncio.to_thread(_db_umfang)
+    regel_daten = rg.lade(REGELN, VORLAGE)
+    laeuft = bool(Z.job) and Z.job.get("art") in ("analyse", "attribute", "beide")
+    lage = einfach.checkliste((db_status or {}).get("status") != "manual" and bytes_ is not None, zeit, laeuft,
+                              einfach.lies_merker(MERKER), einfach.fingerabdruck(regel_daten), _loesch_optionen()[0])
+    mariadb = _db_pfad() == "mariadb"
+    lage.update(umfang={**einfach.umfang(zeilen, bytes_, dauer), "mariadb": mariadb}, analyse_zeit=zeit or None, analyse_laeuft=laeuft,
+                aktive_regeln=sum(1 for r in regel_daten["regeln"] if r["aktiv"]), mariadb=mariadb)
+    return web.json_response(lage)
+
+
+async def einfach_bestaetigen(request):
+    body = await request.json()
+    try:
+        einfach.bestaetige(MERKER, body.get("schritt"), einfach.fingerabdruck(rg.lade(REGELN, VORLAGE)))
+    except ValueError as error:
+        return web.json_response({"fehler": str(error)}, status=400)
+    return web.json_response({"ok": True})
+
+
+_VORLAGEN = {"schl": None, "erg": None}
+
+
+def _vorlagen_rechnen():
+    """Die drei Vorlagen mit erwarteter Größe und dem, was wegfiele – je ein Probelauf, nichts wird gespeichert."""
+    regel_daten = rg.lade(REGELN, VORLAGE)
+    ziel = _prognose_ziel()
+    schl = (Z.mtime(CACHE), Z.mtime(ATTR), Z.mtime(REGELN), ziel, probelauf.heute_lokal())
+    if _VORLAGEN["schl"] != schl:
+        bytewerte.messwerte_setzen(STRUKTUR)
+        jetzt = Z.probelauf(ziel, False)
+        liste = []
+        for profil, tage in einfach.PROFILE.items():
+            pl = Z.probelauf_mit(einfach.vorlage_regeln(regel_daten, profil), ziel)
+            w = einfach.wirkung(pl)
+            liste.append({"id": profil, "tage": tage, "prognose_bytes": pl["summe"].get("prognose_bytes"),
+                          "aendert_nichts": tage >= w["pkd"], **w})
+        _VORLAGEN.update(schl=schl, erg={"profile": liste, "vorgabe": einfach.VORGABE, "ziel_tage": ziel,
+                                         "heute_bytes": jetzt["summe"].get("prognose_bytes"),
+                                         "pkd": liste[0]["pkd"]})
+    return _VORLAGEN["erg"]
+
+
+async def einfach_vorlagen(_request):
+    if not os.path.exists(CACHE):
+        return web.json_response({"fehler": "Noch keine Analyse vorhanden"}, status=404)
+    erg = await asyncio.to_thread(_vorlagen_rechnen)
+    opt = optionen()
+    return web.json_response({**erg, "version": Z.mtime(REGELN), "loeschen_freigegeben": bool(opt.get("loeschen_freigegeben")),
+                              "automatik_freigegeben": bool(opt.get("automatik_freigegeben"))})
+
+
+async def einfach_vorlage(request):
+    """Vorlage übernehmen – nur mit ausdrücklicher Bestätigung; vorher Sicherung der Regeln. Löscht nichts und lässt
+    die Schalter der App unberührt."""
+    body = await request.json()
+    if body.get("bestaetigt") is not True:
+        return web.json_response({"fehler": "Die Vorlage wird nur mit ausdrücklicher Bestätigung übernommen"}, status=400)
+    if body.get("profil") not in einfach.PROFILE:
+        return web.json_response({"fehler": "Unbekannte Vorlage"}, status=400)
+    gesperrt = _ersetzen_gesperrt(body)
+    if gesperrt is not None:
+        return gesperrt
+    alt = rg.lade(REGELN, VORLAGE)
+    neu = einfach.vorlage_regeln(alt, body["profil"])
+    sicherung = rg.sichere(REGELN, SICHERUNGEN, "vorlage")
+    daten = rg.speichere(REGELN, neu)
+    _std_quittungen_verwerfen(alt, daten)
+    einfach.bestaetige(MERKER, "regeln", einfach.fingerabdruck(daten))
+    _LOG.info("Vorlage %s übernommen: %s", body["profil"], _regeln_aenderung_text(alt, daten))
+    return web.json_response({"ok": True, "sicherung": sicherung, "version": Z.mtime(REGELN)})
+
+
 async def regeln_lesen(_request):
     daten = rg.lade(REGELN, VORLAGE)
     return web.json_response({"daten": daten, "version": Z.mtime(REGELN),
@@ -1449,6 +1567,10 @@ async def regel_vorschau(request):
     gesp = next((x for x in r.get("regeln", []) if x.get("regel") == regel["id"]), None)
     erg["ersparnis_gespeichert"] = gesp["ersparnis_bytes"] if gesp else None
     erg["gespeichert"] = any(x["id"] == regel["id"] for x in bestand["regeln"])
+    # Deutlich warnen, wenn die Regel kürzer aufbewahrt als der Recorder bisher
+    pkd = int(r["stand"]["purge_keep_days"])
+    kurz = einfach.kuerzer_als_recorder(regel, pkd) if regel["typ"] != "schutz" else None
+    erg["kuerzer"] = None if kurz is None else {"tage": kurz, "pkd": pkd}
     return web.json_response(erg)
 
 
@@ -2193,6 +2315,7 @@ async def _loesch_plan_rechnen(regel, ausnahme):
                                 _sperre_meta(ktx))
     uhr("Löschplan")
     p["freigegeben"] = frei
+    p["klartext"] = einfach.klartext_plan(p)     # Sätze vor dem Löschen, dieselben Zahlen wie im Plan
     pkd = await asyncio.to_thread(_aktuelle_pkd)
     p["sperren"] = loeschen.sperren(p, frei, Z.job, os.environ.get("SUPERVISOR_TOKEN"), pkd)
     # Läufe aus HA analysieren bei altem Stand vorher selbst – dafür keine Sperre wegen der Analyse
@@ -3044,6 +3167,10 @@ def erstelle_app():
         web.get("/api/regeln", regeln_lesen),
         web.put("/api/regeln", regeln_schreiben),
         web.post("/api/regeln/vorschau", regel_vorschau),
+        web.get("/api/einfach", einfach_lage),
+        web.get("/api/einfach/vorlagen", einfach_vorlagen),
+        web.post("/api/einfach/vorlage", einfach_vorlage),
+        web.post("/api/einfach/bestaetigen", einfach_bestaetigen),
         web.post("/api/regeln/pruefen", regel_pruefen),
         web.get("/api/optimierungen", optimierungen),
         web.post("/api/optimierungen/ignorieren", optimierung_ignorieren),

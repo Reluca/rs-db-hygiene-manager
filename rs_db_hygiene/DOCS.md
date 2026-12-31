@@ -70,6 +70,19 @@ The app reads the connection from the Recorder configuration (`db_typ: auto`). I
 
 The daily run also continues an attribute analysis you stopped earlier; switch `attribut_analyse_nachts` off to avoid that.
 
+### Simple view and "next step"
+
+The app starts in the simple view: Overview, Suggestions, Delete and Help. **Expert view** (top right) shows all tabs and technical details.
+
+- **Overview** guides you through six steps (database connected, analysis done, rules checked, backup available, dry run viewed, deletion enabled) with exactly one button for the next one. The checklist only guides: it neither locks nor unlocks anything. The backup confirmation is valid for seven days; rule and dry run confirmations end when the rules change.
+- **Templates** (cautious = 1 year, default; balanced = 3 months; lean = 1 month) only set the rule `HA:standard`; hourly values are kept and your own rules take precedence. A template is applied only after confirmation, the current rules are backed up first. Note: if "Automation released" is on, the next run from Home Assistant deletes according to the new rules.
+- Before deleting, the app states in plain words what goes away and how long Home Assistant keeps it today.
+- Wording: individual values = states, 5-minute values = short-term statistics, hourly values = long-term statistics.
+
+### Very large databases
+
+**Very large databases (100 million states and more):** plan for long runs and noticeable load on the database server. In one test with about 129 million states on MariaDB, the attribute analysis had not finished after more than three hours. While it runs, queries from Home Assistant (history, logbook) may become slower, a server with little memory may struggle, and single queries can hit the time limit and stop the analysis. The analysis only reads. Before you start: give the database server enough memory, raise `mariadb_timeout_s`, start at a quiet time, and consider switching off `attribut_analyse_nachts` so that the run does not repeat every night.
+
 ## Automations and status report
 
 Example automations for the nightly deletion run, the repack and the weekly status report are in the
