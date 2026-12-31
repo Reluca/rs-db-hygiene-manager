@@ -9,6 +9,8 @@
 
 Retention times per entity for the Home Assistant recorder database.
 
+> **Fork with MariaDB support for large databases.** Install the app from `https://github.com/Reluca/rs-db-hygiene-manager#mariadb-hybrid-adapter`. Changes are listed in [`rs_db_hygiene/CHANGELOG.md`](rs_db_hygiene/CHANGELOG.md). Original project: [Raketenschnecke/rs-db-hygiene-manager](https://github.com/Raketenschnecke/rs-db-hygiene-manager) (MIT).
+
 <a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-introduction.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-introduction.png" alt="Comparison: Home Assistant alone deletes the details of all entities after 10 days and keeps long-term statistics forever; with RS DB Hygiene Manager every entity can have its own retention times" width="100%"></a>
 
 The repository consists of two parts that share one version number:
@@ -97,11 +99,11 @@ Both parts are installed in different places. Install the app first, then the in
 | **App** “RS DB Hygiene Manager” | Home Assistant **App Store** (add the repository URL below) – **not** the Marketplace | Web interface, analysis, rules, deletion run |
 | **Integration** “RS DB Hygiene” | **Marketplace** (formerly HACS) | Device with sensors, buttons and services for automations |
 
-1. **App (via the App Store, not the Marketplace):** Settings → Apps → App Store → ⋮ → Repositories → add `https://github.com/Raketenschnecke/rs-db-hygiene-manager`. Then install and start the app “RS DB Hygiene Manager”.
+1. **App (via the App Store, not the Marketplace):** Settings → Apps → App Store → ⋮ → Repositories → add `https://github.com/Reluca/rs-db-hygiene-manager#mariadb-hybrid-adapter`. Then install and start the app “RS DB Hygiene Manager”.
 
    Or use this button:
 
-   [![Add the app repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FRaketenschnecke%2Frs-db-hygiene-manager)
+   [![Add the app repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FReluca%2Frs-db-hygiene-manager%23mariadb-hybrid-adapter)
 
 2. **Integration (via the Marketplace):** open Settings → Marketplace, search for “RS DB Hygiene Manager” and download it. The Marketplace installs only the integration, not the app. Restart Home Assistant after the download. As soon as the app is running, it announces itself via discovery; confirm the integration under Settings → Devices & services. On Home Assistant 2026.10 (before the Marketplace) the same works through HACS.
 
@@ -122,13 +124,15 @@ Data is only deleted if “Deletion enabled” (the main switch; German: „Lös
 
 ## Recorder database setup (SQLite and MariaDB)
 
-Open **Settings → Apps → RS DB Hygiene Manager → Configuration**. The `db_typ` option defaults to `auto`: the app reads `recorder.db_url` from `/homeassistant/configuration.yaml` (including Recorder settings in Home Assistant packages) and supports `!include` and `!secret` values. When MariaDB is detected, the app shows the detected non-secret connection target as a setup suggestion; all values remain manually overridable in the app configuration. If the configuration cannot be read, a secret cannot be resolved, or multiple Recorder URLs conflict, the app stays on the existing SQLite defaults and displays a manual-setup warning. The normal SQLite database path and all existing SQLite defaults remain unchanged.
+Open **Settings → Apps → RS DB Hygiene Manager → Configuration**. The `db_typ` option defaults to `auto`: the app reads `recorder.db_url` from `/homeassistant/configuration.yaml` (including Recorder settings in Home Assistant packages) and supports `!include` and `!secret` values. When MariaDB is detected, the app shows the detected non-secret connection target as a setup suggestion; all values remain manually overridable in the app configuration. Include directories are read like Home Assistant reads them (files of the wrong type are skipped). If the configuration cannot be read, a secret cannot be resolved, or multiple Recorder URLs conflict, the app displays a manual-setup warning; it uses the default SQLite file only if the Recorder wrote to it within the last 24 hours, and otherwise reports the problem. The normal SQLite database path and all existing SQLite defaults remain unchanged.
 
 Choose `sqlite` or `mariadb` in `db_typ` to override detection. Non-empty `db_host`, `db_port`, `db_name`, `db_benutzer`, `db_passwort`, `db_socket`, `db_tls` and `db_tls_ca` values override detected connection values; `db_port` defaults to 3306. Use `db_analyse_benutzer` and `db_analyse_passwort` for a separate analysis account. Leave fields blank to use the detected Recorder setting. The `db_pfad` option remains the SQLite path override.
 
 Before every sharp deletion run, the app tests the connection, Recorder schema and required `SELECT` privileges; a failed or incomplete check prevents deletion. Analysis and dry-runs remain read-only. The MariaDB connection is read-only; all deletions still run through Home Assistant's Recorder queue, not direct SQL from the app. The Recorder integration verifies that database, server ID, host and port match the database used for analysis before accepting a MariaDB deletion.
 
-**Large MariaDB databases (fork):** if the analysis stops with MariaDB error 1969, raise `mariadb_timeout_s` (120–3600 seconds, default 120) in the app configuration. The daily row counts of `states` are read in portions of 50 `metadata_id`s; the other analysis queries run as a whole. To install this fork's app, add the repository `https://github.com/Reluca/rs-db-hygiene-manager#mariadb-hybrid-adapter` to the App Store.
+**Large MariaDB databases (fork):** if the analysis stops with MariaDB error 1969, raise `mariadb_timeout_s` (120–3600 seconds, default 120) in the app configuration. The daily row counts of `states`, `statistics` and `statistics_short_term` are read in portions of 50 `metadata_id`s, and the status display shows the portion. To install this fork's app, add the repository `https://github.com/Reluca/rs-db-hygiene-manager#mariadb-hybrid-adapter` to the App Store.
+
+**Daily analysis:** `analyse_nachts`, `analyse_uhrzeit` (default `23:55`) and `attribut_analyse_nachts` switch the daily run and its attribute analysis. Without them nothing changes.
 
 **MariaDB privileges:** grant the analysis account `SELECT` on the Home Assistant Recorder database (including `information_schema` visibility for that schema). It does not need `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `LOCK TABLES` or `PROCESS`. The Home Assistant Recorder's own configured MariaDB account remains responsible for writes. For least privilege, use a separate read-only user in `db_analyse_benutzer` / `db_analyse_passwort`.
 
@@ -138,11 +142,11 @@ MariaDB table and index sizes, InnoDB free-space estimates and the exact row cou
 
 ### Long attribute analysis: progress and resume
 
-The attribute analysis reads Recorder data in bounded pages of 2,000 states; MariaDB page queries are capped at five seconds. The status display reports its current phase, processed pages and rows, entity/group counts, elapsed time, last checkpoint heartbeat and automatic-resume count; it continues to update after a browser reload. Each page and its cursor are committed together.
+The attribute analysis reads Recorder data in bounded pages of 2,000 states; on MariaDB the queries use the time limit `mariadb_timeout_s`, and the newest state of each entity is looked up through the index. The status display reports its current phase, processed pages and rows, entity/group counts, elapsed time, last checkpoint heartbeat and automatic-resume count; it continues to update after a browser reload. Each page and its cursor are committed together.
 
 The private checkpoint and intermediate aggregates are stored in `/data/attribute.db.resume.db`, next to the existing attribute cache. They contain aggregate counts, numeric Recorder identifiers, cursors and a one-way fingerprint of the selected database target, but no connection credentials, raw state values or SQL error messages. A changed database target prevents resuming the old checkpoint.
 
-After each three-minute work period the app pauses briefly, then continues automatically. On app restart an interrupted active checkpoint resumes from its last committed page. A user-requested stop retains the checkpoint but is not automatically resumed; use **Resume attribute analysis** in the status panel to continue it. SQL or schema errors are reported as failures and are not retried automatically; a failed run must be explicitly restarted. This bounded behavior avoids endless retries on persistent database errors and leaves the Recorder database read-only throughout.
+After each three-minute work period the app pauses briefly, then continues automatically. On app restart an interrupted active checkpoint resumes from its last committed page. A user-requested stop retains the checkpoint but is not automatically resumed; use **Resume attribute analysis** in the status panel to continue it. SQL or schema errors are reported as failures and are not retried automatically. When you start the analysis again (button or daily run), it continues from the last checkpoint after a database error. This bounded behavior avoids endless retries on persistent database errors and leaves the Recorder database read-only throughout.
 
 ## Recommended setup
 

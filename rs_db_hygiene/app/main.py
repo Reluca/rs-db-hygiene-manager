@@ -36,6 +36,7 @@ import eventsplit
 import herkunft
 import kompatibilitaet as kompat
 import loeschen
+import nachtplan
 import optimierung
 import probelauf
 import regelcheck
@@ -299,6 +300,8 @@ async def _herzschlag(art):
                 mehr += f" ({min(99, 100 * (f.get('cursor') or 0) // limit)} %)"
         elif f.get("schritt"):
             mehr = f"Schritt {f.get('nr')}/{f.get('von')} {f.get('schritt')}"
+            if f.get("portionen"):
+                mehr += f" · Portion {f.get('portion')}/{f.get('portionen')}"
         else:
             mehr = ""
         _LOG.info("%s läuft seit %s%s%s", JOBNAMEN.get(art, art), loeschen.dauer_text(time.time() - start), teil, f" · {mehr}" if mehr else "")
@@ -308,6 +311,7 @@ async def starte_job(art, fn=None, zusatz=None, danach=None):
     if Z.job:
         return False
     Z.attribut_abbruch.clear()
+    analyse.FORTSCHRITT.clear()   # sonst zeigt die Anzeige kurz den Schritt des letzten Laufs
     Z.job = {"art": art, "start": time.time(), **(zusatz or {})}
 
     async def attribut_lauf(mode):
@@ -375,13 +379,9 @@ JOBNAMEN = {"analyse": "Analyse", "attribute": "Attribut-Analyse", "beide": "Ana
 BEIDE = {"zusatz": {"schritt": "analyse"}}      # Analyse und danach Attribut-Analyse als ein Job (Zustand wie beim Knopf der GUI)
 
 
-# Feste Uhrzeit statt App-Option analyse_uhrzeit. Kurz vor Mitternacht,
-# damit der Tagesstand (struktur.db, Sparklines) dem Stand um 24:00 möglichst nahe kommt; er zählt für den Tag des Starts.
-ANALYSE_UHRZEIT = "23:55"
-
-
 async def nachtlauf():
-    """Täglich um ANALYSE_UHRZEIT Analyse und Attribut-Analyse; beim ersten Start oder altem Cache-Aufbau sofort die Analyse."""
+    """Täglich zur eingestellten Uhrzeit Analyse und Attribut-Analyse (nachtplan); beim ersten Start oder altem
+    Cache-Aufbau sofort die Analyse."""
     if _cache_version() < analyse.CACHE_VERSION:
         _LOG.info("Cache fehlt oder hat alten Aufbau – starte Analyse")
         await starte_job("analyse")
@@ -393,9 +393,10 @@ async def nachtlauf():
         await asyncio.sleep(30)
         await asyncio.to_thread(_auszug_verfallen)
         jetzt = time.localtime()
-        if time.strftime("%H:%M", jetzt) == ANALYSE_UHRZEIT and zuletzt != jetzt.tm_yday:
+        art = nachtplan.auftrag(optionen(), time.strftime("%H:%M", jetzt))
+        if art and zuletzt != jetzt.tm_yday:
             zuletzt = jetzt.tm_yday
-            await starte_job("beide", **BEIDE)
+            await starte_job(art, **(BEIDE if art == "beide" else {}))
 
 
 
@@ -508,6 +509,8 @@ async def status(request):
     if job and job.get("art") in ("attribute", "beide") and (
             job.get("art") == "attribute" or job.get("schritt") == "attribute"):
         job["fortschritt"] = attribute_job
+    elif job and job.get("art") in ("analyse", "beide"):
+        job["fortschritt"] = dict(analyse.FORTSCHRITT)
     await asyncio.to_thread(_integration_abfragen)
     integration = {"da": _INTEGRATION["da"], "exakt": _INTEGRATION["exakt"],      # Chips in der Oberfläche
                    "version": _INTEGRATION["version"] if time.time() - _INTEGRATION["version_zeit"] < 300 else None}

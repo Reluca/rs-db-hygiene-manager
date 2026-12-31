@@ -1,13 +1,15 @@
 # RS DB Hygiene Manager
 
-Retention times per entity and per event type for the Home Assistant recorder database (SQLite).
+Retention times per entity and per event type for the Home Assistant recorder database (SQLite or MariaDB).
 The app analyses the database, lets you define rules, shows a forecast of what the rules would delete and runs the deletion.
 
-Full documentation, screenshots and example automations: [README on GitHub](https://github.com/Raketenschnecke/rs-db-hygiene-manager#readme).
+Full documentation, screenshots and example automations: [README on GitHub](https://github.com/Reluca/rs-db-hygiene-manager/tree/mariadb-hybrid-adapter#readme).
+
+This is a fork with MariaDB support for large databases; the original project is [Raketenschnecke/rs-db-hygiene-manager](https://github.com/Raketenschnecke/rs-db-hygiene-manager) (MIT).
 
 ## Before you start
 
-- Recorder with **SQLite** (MariaDB, MySQL and PostgreSQL are not supported).
+- Recorder with **SQLite** or **MariaDB** (MySQL and PostgreSQL are not supported). See [MariaDB](#mariadb).
 - Install the **integration** “RS DB Hygiene” as well (Settings → Marketplace). The app alone can only delete states.
   Statistics, events and deletion runs from automations need the integration. After the app has started, the integration
   announces itself under Settings → Devices & services; confirm it there.
@@ -42,10 +44,36 @@ Without the main switch **Deletion enabled** the app never deletes anything.
 
 Each option is also explained in the configuration tab of the app.
 
+## MariaDB
+
+The app reads the connection from the Recorder configuration (`db_typ: auto`). If it cannot, the app shows a warning; set `db_typ` to
+`mariadb` and enter host, database, user and password. A read-only analysis user (`db_analyse_benutzer`) is enough for the analysis.
+
+| Option | Meaning |
+|---|---|
+| `mariadb_timeout_s` | Time limit per analysis query in seconds (120–3600, default 120). Raise it on error 1969. |
+| `mariadb_batch_size` | Rows per Recorder deletion batch (100–10000, default 1000). |
+
+- The daily row counts of `states`, `statistics` and `statistics_short_term` are read in portions of 50 `metadata_id`s; the progress shows the portion.
+- The attribute analysis looks up the newest state of each entity through the index and uses the same time limit. After a database error it
+  continues from its last checkpoint when you start it again.
+- There is no repack on MariaDB: the app never runs `OPTIMIZE TABLE`. Restoring from a single database file works with SQLite files only.
+- With `db_typ: auto`, an unreadable configuration no longer falls back to an unused SQLite file; the app reports the problem instead.
+
+## Daily analysis
+
+| Option | Meaning |
+|---|---|
+| `analyse_nachts` | Run the analysis once a day (default on). |
+| `analyse_uhrzeit` | Time as `HH:MM` (default `23:55`). |
+| `attribut_analyse_nachts` | Run the attribute analysis afterwards (default on). It reads all states and takes long on large databases. |
+
+The daily run also continues an attribute analysis you stopped earlier; switch `attribut_analyse_nachts` off to avoid that.
+
 ## Automations and status report
 
 Example automations for the nightly deletion run, the repack and the weekly status report are in the
-[`docs/` folder on GitHub](https://github.com/Raketenschnecke/rs-db-hygiene-manager/tree/main/docs).
+[`docs/` folder on GitHub](https://github.com/Reluca/rs-db-hygiene-manager/tree/mariadb-hybrid-adapter/docs).
 
 ## Restore and move long-term data
 
@@ -103,4 +131,4 @@ so export your rules first if you want to keep them. Remove the integration unde
 
 ## Support
 
-Bug reports and questions: [GitHub issues](https://github.com/Raketenschnecke/rs-db-hygiene-manager/issues).
+This fork: see the [repository](https://github.com/Reluca/rs-db-hygiene-manager/tree/mariadb-hybrid-adapter); it has no issue tracker of its own. The original project takes bug reports only for its own versions.

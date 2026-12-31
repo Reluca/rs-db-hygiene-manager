@@ -38,6 +38,15 @@ configuration:
   mariadb_timeout_s:
     name: MariaDB analysis time limit (seconds)
     description: Maximum duration of a single analysis query, 120 to 3600, default 120. Raise it if the analysis stops with MariaDB error 1969.
+  analyse_nachts:
+    name: Daily analysis
+    description: "Runs the analysis once a day at the configured time. Switched off, it only runs at the push of a button."
+  analyse_uhrzeit:
+    name: Time of the daily analysis
+    description: "Format HH:MM, default 23:55. The daily values of the charts count for the day the analysis starts."
+  attribut_analyse_nachts:
+    name: Attribute analysis with the daily analysis
+    description: "Reads all states for the attributes after the analysis. This takes long on large databases; switched off, it only runs at the push of a button."
   db_pfad:
     name: Path of the recorder database
     description: Opened read-only.

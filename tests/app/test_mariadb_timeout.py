@@ -87,7 +87,7 @@ def test_portioned_states_query_matches_single_query(rows):
     abschnitte = [[0, 1_700_100_000, 3600], [1_700_100_000, 2_000_000_000, 7200]]
     single, portioned = _Recorder("sqlite", rows), _Recorder("mariadb", rows)
 
-    expected = analyse._states_tage(single, abschnitte)
+    expected = analyse._tage(single, "states", "last_updated_ts", abschnitte, "states_tage")
 
-    assert _sorted(analyse._states_tage(portioned, abschnitte)) == _sorted(expected)
+    assert _sorted(analyse._tage(portioned, "states", "last_updated_ts", abschnitte, "states_tage")) == _sorted(expected)
     assert len(single.queries) == 1

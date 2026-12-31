@@ -182,6 +182,13 @@ def sql_mariadb(sql: str) -> str:
     return "".join(output)
 
 
+def _abfragefehler(code: int, sonst: str) -> sqlite3.DatabaseError:
+    if code == 1969:
+        return sqlite3.DatabaseError("MariaDB query exceeded the time limit (error 1969); raise mariadb_timeout_s in the "
+                                     "app configuration. Recorder data was not changed.")
+    return sqlite3.DatabaseError(f"MariaDB query failed (error {code}); {sonst}")
+
+
 class _StreamResult:
     def __init__(self, cursor):
         self.cursor = cursor
@@ -194,7 +201,7 @@ class _StreamResult:
             row = self.cursor.fetchone()
         except pymysql.MySQLError as err:
             code = err.args[0] if err.args and isinstance(err.args[0], int) else 0
-            raise sqlite3.DatabaseError(f"MariaDB query failed (error {code}); Recorder data was not changed.") from None
+            raise _abfragefehler(code, "Recorder data was not changed.") from None
         if row is None:
             self.close()
             return None
@@ -291,9 +298,7 @@ class MariaDbAdapter(DatabaseAdapter):
             return self.active
         except pymysql.MySQLError as err:
             code = err.args[0] if err.args and isinstance(err.args[0], int) else 0
-            raise sqlite3.DatabaseError(
-                f"MariaDB query failed (error {code}); check the analysis user's SELECT privileges."
-            ) from None
+            raise _abfragefehler(code, "check the analysis user's SELECT privileges.") from None
 
     def close(self) -> None:
         if self.connection is not None and self.connection.open:
@@ -323,11 +328,22 @@ class MariaDbAdapter(DatabaseAdapter):
         }
 
 
+def _sqlite_aktiv(path: str) -> bool:
+    """Schreibt der Recorder in diese Datei? (Änderung an Datei oder WAL in den letzten 24 Stunden)"""
+    zeiten = [os.path.getmtime(p) for p in (path, path + "-wal") if os.path.exists(p)]
+    return bool(zeiten) and time.time() - max(zeiten) < 86400
+
+
 def oeffne(target: str | None = None) -> DatabaseAdapter:
     resolved = optionen()
     target = target or ("mariadb" if resolved["backend"] == "mariadb" else resolved["settings"]["db_pfad"])
     if target == "mariadb":
         return MariaDbAdapter(resolved["settings"], resolved["timeout_s"])
+    if (target == recorder_config.DEFAULT_DB_PATH and resolved["status"] == "manual" and resolved["requested"] == "auto"
+            and not _sqlite_aktiv(target)):
+        raise sqlite3.OperationalError(
+            "Recorder-Konfiguration nicht lesbar und keine aktive SQLite-Datei gefunden. Bitte Datenbanktyp und "
+            "Zugangsdaten in der App-Konfiguration eintragen.")
     return SqliteAdapter(target)
 
 

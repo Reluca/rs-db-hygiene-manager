@@ -67,25 +67,26 @@ def _resolve(value: Any, base: Path, root: Path, secrets: dict[str, Any], seen: 
             directory = (base / value.value).resolve()
             if root.resolve() not in directory.parents:
                 raise _Unresolved("include outside configuration directory")
-            try:
-                files = sorted(p for p in directory.iterdir() if p.is_file() and not p.name.startswith(".")
-                               and p.suffix.lower() in (".yaml", ".yml"))
-            except OSError:
-                raise _Unresolved("include directory unavailable") from None
+            # Wie der Loader von Home Assistant: *.yaml auch aus Unterordnern, ohne versteckte Einträge und secrets.yaml
+            if not directory.is_dir():
+                raise _Unresolved("include directory unavailable")
+            files = []
+            for folder, subfolders, names in os.walk(directory):
+                subfolders[:] = sorted(d for d in subfolders if not d.startswith("."))
+                files += [Path(folder) / n for n in sorted(names)
+                          if n.endswith(".yaml") and not n.startswith(".") and n != "secrets.yaml"]
             values = [(p.stem, _load_file(p, root, secrets, seen)) for p in files]
             if value.name == "include_dir_list":
-                return [v for _, v in values]
+                return [v for _, v in values if v is not None]
             if value.name == "include_dir_named":
-                return dict(values)
+                return {name: {} if v is None else v for name, v in values}
             if value.name == "include_dir_merge_list":
-                if not all(isinstance(v, list) for _, v in values):
-                    raise _Unresolved("included values are not lists")
-                return [item for _, v in values for item in v]
+                # Dateien, die keine Liste sind, überspringt Home Assistant
+                return [item for _, v in values if isinstance(v, list) for item in v]
             merged: dict[str, Any] = {}
             for _, item in values:
-                if not isinstance(item, dict):
-                    raise _Unresolved("included values are not mappings")
-                merged.update(item)
+                if isinstance(item, dict):
+                    merged.update(item)
             return merged
     if isinstance(value, dict):
         return {_resolve(k, base, root, secrets, seen): _resolve(v, base, root, secrets, seen) for k, v in value.items()}
@@ -209,7 +210,12 @@ def resolve(options: dict[str, Any], config_path: str = "/homeassistant/configur
         timeout_s = int(options.get("mariadb_timeout_s", TIMEOUT_DEFAULT_S))
     except (TypeError, ValueError):
         timeout_s = TIMEOUT_DEFAULT_S
-    return {"backend": backend, "settings": settings, "status": found["status"],
+    status = found["status"]
+    # Von Hand vollständig eingetragen: kein Hinweis „nicht erkannt“
+    if status == "manual" and (requested == "sqlite" or (requested == "mariadb" and settings.get("db_name")
+                                                        and (settings.get("db_host") or settings.get("db_socket")))):
+        status = "configured"
+    return {"backend": backend, "requested": requested, "settings": settings, "status": status,
             "manual": found["manual"], "source": "recorder" if found["status"] == "detected" else "manual",
             "batch_size": max(100, min(10000, batch_size)),
             "timeout_s": max(TIMEOUT_DEFAULT_S, min(TIMEOUT_MAX_S, timeout_s))}

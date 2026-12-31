@@ -66,7 +66,7 @@ CREATE TABLE attr_tage (metadata_id INTEGER, tag INTEGER, art TEXT, zeilen INTEG
 ATTR_SEITEN = 2000
 ATTR_BUDGET_S = 180
 _ATTR_LOCK = threading.Lock()
-ST_PORTION = 50   # metadata_id je Abfrage in states_tage (nur MariaDB)
+PORTION_IDS = 50   # metadata_id je Abfrage in den Tageszahlen (nur MariaDB)
 _ATTR_PHASE = {
     "states": "States-Attribute lesen",
     "entities": "Neueste States je Entität lesen",
@@ -152,7 +152,7 @@ def attribut_status(attr_pfad):
         "group_total": state["group_total"], "output_rows": state["output_rows"],
         "percent": pct, "started": state["started"], "heartbeat": state["heartbeat"],
         "resume_count": state["resume_count"], "error_code": state["error_code"],
-        "resumable": state["status"] in ("running", "paused", "aborted"),
+        "resumable": _fortsetzbar(state["status"], state["error_code"]),
     }
 
 
@@ -174,7 +174,7 @@ def _attr_fingerprint_from_file(attr_pfad):
 
 def _attr_query(ha, sql, params=()):
     limited = getattr(ha, "execute_limited", None)
-    return limited(sql, params, timeout_s=5) if limited else ha.execute(sql, params)
+    return limited(sql, params, timeout_s=getattr(ha, "timeout_s", 5)) if limited else ha.execute(sql, params)
 
 
 def _attr_tag(ts, abschnitte):
@@ -237,27 +237,57 @@ def _abschnitte_fuer(ha, jetzt):
     return versatz_abschnitte(min(von) if von else jetzt, jetzt)
 
 
-def _states_tage(ha, abschnitte):
-    """Zeilen, erster und letzter Zeitstempel je metadata_id und lokalem Tag aus states.
+def _tage(ha, tabelle, spalte, abschnitte, name):
+    """Zeilen, erster und letzter Zeitstempel je metadata_id und lokalem Tag einer Recorder-Tabelle.
 
-    SQLite: eine Abfrage. MariaDB: Portionen nach metadata_id (Index metadata_id, last_updated_ts), damit bei sehr
+    SQLite: eine Abfrage. MariaDB: Portionen nach metadata_id (Index metadata_id, Zeitstempel), damit bei sehr
     großen Tabellen keine einzelne Abfrage ins Zeitlimit läuft; jede Gruppe liegt ganz in einer Portion."""
-    auswahl = (f"SELECT metadata_id, {tag_sql('last_updated_ts', abschnitte)}, COUNT(*), "
-               "MIN(last_updated_ts), MAX(last_updated_ts) FROM states")
+    auswahl = (f"SELECT metadata_id, {tag_sql(spalte, abschnitte)}, COUNT(*), "
+               f"MIN({spalte}), MAX({spalte}) FROM {tabelle}")
     gruppe = " GROUP BY 1, 2"
     if ha.dialect != "mariadb":
         return ha.execute(auswahl + gruppe).fetchall()
-    von, bis = ha.execute("SELECT MIN(metadata_id), MAX(metadata_id) FROM states").fetchone()
+    von, bis = ha.execute(f"SELECT MIN(metadata_id), MAX(metadata_id) FROM {tabelle}").fetchone()
     zeilen = ha.execute(auswahl + " WHERE metadata_id IS NULL" + gruppe).fetchall()
-    starts = range(int(von), int(bis) + 1, ST_PORTION) if von is not None else range(0)
+    starts = range(int(von), int(bis) + 1, PORTION_IDS) if von is not None else range(0)
     laengste = 0.0
-    for start in starts:
+    for nr, start in enumerate(starts, 1):
+        FORTSCHRITT.update(portion=nr, portionen=len(starts))
         t = time.time()
         zeilen += ha.execute(auswahl + " WHERE metadata_id >= ? AND metadata_id < ?" + gruppe,
-                             (start, start + ST_PORTION)).fetchall()
+                             (start, start + PORTION_IDS)).fetchall()
         laengste = max(laengste, time.time() - t)
-    _LOG.info("Analyse: states_tage in %d Portionen, längste %.1f s", len(starts), laengste)
+    _LOG.info("Analyse: %s in %d Portionen, längste %.1f s", name, len(starts), laengste)
     return zeilen
+
+
+def _neueste_attribute(ha, mids, high_state):
+    """(metadata_id, attributes_id) des neuesten States je Entität.
+
+    MariaDB: je Entität ein Zugriff über den Index (metadata_id, last_updated_ts) statt eines GROUP BY über alle
+    States der Seite – das lief bei großen Tabellen ins Zeitlimit."""
+    if getattr(ha, "dialect", "sqlite") == "mariadb":
+        zeilen = []
+        for mid in mids:
+            zeilen += _attr_query(
+                ha, "SELECT metadata_id, attributes_id FROM states WHERE metadata_id = ? AND state_id <= ? "
+                    "ORDER BY last_updated_ts DESC, state_id DESC LIMIT 1", (mid, high_state)).fetchall()
+        return zeilen
+    placeholders = ",".join("?" for _ in mids)
+    return _attr_query(ha,
+        "SELECT s.metadata_id, s.attributes_id FROM states s JOIN "
+        "(SELECT s1.metadata_id, MAX(s1.state_id) AS state_id FROM states s1 JOIN "
+        f"(SELECT metadata_id, MAX(last_updated_ts) AS last_ts FROM states "
+        f"WHERE state_id <= ? AND metadata_id IN ({placeholders}) GROUP BY metadata_id) q "
+        "ON s1.metadata_id=q.metadata_id AND s1.last_updated_ts=q.last_ts "
+        "GROUP BY s1.metadata_id) latest ON s.state_id=latest.state_id",
+        [high_state, *mids]).fetchall()
+
+
+def _fortsetzbar(status, error_code):
+    """Checkpoint, ab dem ein neuer Start weiterliest. Nach einem Datenbankfehler (z. B. Zeitlimit) ebenfalls:
+    jede Seite wird mit ihrem Cursor gemeinsam gespeichert."""
+    return status in ("running", "paused", "aborted") or (status == "failed" and error_code in ("DatabaseError", "OperationalError"))
 
 
 def oeffne_ha_db(pfad):
@@ -519,6 +549,8 @@ ANALYSE_SCHRITTE = ("states_meta", "states_tage", "states_24h", "statistics", "s
 
 def _schritt_fertig(name, nr, dauer):
     _LOG.info("Analyse: Schritt %d/%d %s fertig (%.1f s)", nr, len(ANALYSE_SCHRITTE), name, dauer)
+    FORTSCHRITT.pop("portion", None)
+    FORTSCHRITT.pop("portionen", None)
     if nr < len(ANALYSE_SCHRITTE):
         FORTSCHRITT.update(nr=nr + 1, schritt=ANALYSE_SCHRITTE[nr])
 
@@ -552,7 +584,7 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
     _schritt_fertig("states_meta", 1, schritte["states_meta"])
 
     t = time.time()
-    st_tage = _states_tage(ha, abschnitte)
+    st_tage = _tage(ha, "states", "last_updated_ts", abschnitte, "states_tage")
     schritte["states_tage"] = time.time() - t
     _schritt_fertig("states_tage", 2, schritte["states_tage"])
 
@@ -571,14 +603,12 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
     lts_meta = ha.execute("SELECT id, statistic_id, source FROM statistics_meta").fetchall()
     lts_summe = {sid for (sid,) in ha.execute("SELECT statistic_id FROM statistics_meta WHERE has_sum")}   # Zähler
     # mit exaktem erstem und letztem start_ts je Tag
-    lts_tage = ha.execute(
-        f"SELECT metadata_id, {tag_sql('start_ts', abschnitte)}, COUNT(*), MIN(start_ts), MAX(start_ts) FROM statistics GROUP BY 1, 2").fetchall()
+    lts_tage = _tage(ha, "statistics", "start_ts", abschnitte, "statistics")
     schritte["statistics"] = time.time() - t
     _schritt_fertig("statistics", 4, schritte["statistics"])
 
     t = time.time()
-    kurz_tage = ha.execute(
-        f"SELECT metadata_id, {tag_sql('start_ts', abschnitte)}, COUNT(*), MIN(start_ts), MAX(start_ts) FROM statistics_short_term GROUP BY 1, 2").fetchall()
+    kurz_tage = _tage(ha, "statistics_short_term", "start_ts", abschnitte, "statistics_short_term")
     schritte["statistics_short_term"] = time.time() - t
     _schritt_fertig("statistics_short_term", 5, schritte["statistics_short_term"])
 
@@ -731,7 +761,7 @@ def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, m
         c.row_factory = sqlite3.Row
         row = c.execute("SELECT * FROM job WHERE id = 1").fetchone()
         resume = bool(row and row["fingerprint"] == fingerprint
-                      and row["status"] in ("running", "paused", "aborted"))
+                      and _fortsetzbar(row["status"], row["error_code"]))
         if resume:
             state = dict(row)
             if state["phase"] == "publish":
@@ -842,15 +872,7 @@ def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, m
                     speichern("aggregate", group_total=total, group_aid=0, group_mid=0, group_rows=0)
                     continue
                 mids = [row[0] for row in rows]
-                placeholders = ",".join("?" for _ in mids)
-                newest = _attr_query(ha,
-                    "SELECT s.metadata_id, s.attributes_id FROM states s JOIN "
-                    "(SELECT s1.metadata_id, MAX(s1.state_id) AS state_id FROM states s1 JOIN "
-                    f"(SELECT metadata_id, MAX(last_updated_ts) AS last_ts FROM states "
-                    f"WHERE state_id <= ? AND metadata_id IN ({placeholders}) GROUP BY metadata_id) q "
-                    "ON s1.metadata_id=q.metadata_id AND s1.last_updated_ts=q.last_ts "
-                    "GROUP BY s1.metadata_id) latest ON s.state_id=latest.state_id",
-                    [state["high_state"], *mids]).fetchall()
+                newest = _neueste_attribute(ha, mids, state["high_state"])
                 c.execute("BEGIN")
                 c.executemany("INSERT OR REPLACE INTO latest VALUES (?,?)", newest)
                 c.execute("UPDATE job SET entity_cursor=?, entity_rows=entity_rows+?, heartbeat=? WHERE id=1",
@@ -943,6 +965,7 @@ def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, m
         return {"status": "aborted"}
     except Exception as error:
         if c is not None:
+            c.rollback()   # eine halbe Seite darf ohne ihren Cursor nicht gespeichert werden
             c.execute("UPDATE job SET status='failed', heartbeat=?, error_code=? WHERE id=1",
                       (time.time(), type(error).__name__[:80]))
             c.commit()

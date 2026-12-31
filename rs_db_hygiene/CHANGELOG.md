@@ -4,6 +4,16 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 0.7.6b5.2 (Beta, Fork) – App; Integration nur geänderte Links
+- **Attribut-Analyse auf großen MariaDB-Datenbanken:** Der neueste State je Entität wird einzeln über den Index gelesen; die Teilabfragen nutzen `mariadb_timeout_s` statt fest 5 s. Nach einem Datenbankfehler liest ein neuer Start ab dem letzten Zwischenstand weiter.
+- **Portionen auch für `statistics` und `statistics_short_term`** (MariaDB, je 50 `metadata_id`). Ergebnis unverändert.
+- **Fortschritt:** Die Oberfläche zeigt den laufenden Analyseschritt, Protokoll und Oberfläche zeigen `Portion x/y`.
+- **Tägliche Analyse einstellbar:** `analyse_nachts`, `analyse_uhrzeit`, `attribut_analyse_nachts`. Vorgabe wie bisher.
+- **Recorder-Erkennung:** Include-Ordner wie in Home Assistant (Dateien falschen Typs werden übersprungen, auch Unterordner). Von Hand vollständig eingetragene Zugänge zeigen kein Banner „nicht erkannt“.
+- **Kein stiller SQLite-Rückfall:** Ist die Konfiguration nicht lesbar und die SQLite-Datei nicht in Benutzung, meldet die App das.
+- **Fehler 1969** nennt jetzt `mariadb_timeout_s`.
+- **Texte und Links:** Oberfläche und Hilfe sprechen nicht mehr nur von SQLite; Dokumentation um MariaDB ergänzt; Links zeigen auf den Fork.
+
 ## 0.7.6b5.1 (Beta, Fork) – nur App, Integration bleibt 0.7.6b5
 - **Neue Option `mariadb_timeout_s`:** Zeitlimit je Abfrage der MariaDB-Analyse, 120 (Vorgabe) bis 3600 s. Der Lese-Timeout der Verbindung liegt 10 s darüber.
 - **Große MariaDB-Datenbanken:** Die Abfrage der Tageszahlen aus `states` läuft in Portionen von je 50 `metadata_id`. Ergebnis unverändert; SQLite unverändert.
