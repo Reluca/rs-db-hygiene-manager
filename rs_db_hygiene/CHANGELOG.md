@@ -4,6 +4,12 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 1.2.0 – Attribut-Analyse nur für neue Daten
+
+- Die Attribut-Analyse kann auf dem letzten vollständigen Lauf aufsetzen und nur die neuen States lesen; gelöschte Daten werden abgeglichen.
+- Manueller Start: Wahl „Vollständig“ oder „Nur neue Daten“.
+- Neue Optionen `attribut_analyse_art` (Vorgabe vollständig) und `attribut_analyse_voll_tage` (Vorgabe 30).
+
 ## 1.1.0 – Zeitpläne, sichere Vorgabe, neues Icon
 
 - HA:standard folgt bei neuen Installationen (und bei „Auf Startregeln zurücksetzen“) der Aufbewahrung des Recorders; ist sie nicht erkennbar, bleibt die Regel passiv. Vorhandene Regeln werden nicht geändert.

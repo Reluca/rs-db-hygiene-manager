@@ -138,6 +138,8 @@ Before every sharp deletion run, the app tests the connection, Recorder schema a
 
 **Scheduled analyses:** analysis and attribute analysis can be switched on or off and scheduled separately by weekday and time (`analyse_*`, `attribut_analyse_*`). Without changes nothing differs from before.
 
+**Incremental attribute analysis:** instead of reading all states again, the attribute analysis can read only those added since the last run (`attribut_analyse_art`, or choose when starting it).
+
 **Safe default rule:** `HA:standard` follows the retention of the recorder on new installations. A shorter value is pointed out and must be confirmed before automatic runs delete with it.
 
 **MariaDB privileges:** grant the analysis account `SELECT` on the Home Assistant Recorder database (including `information_schema` visibility for that schema). It does not need `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `LOCK TABLES` or `PROCESS`. The Home Assistant Recorder's own configured MariaDB account remains responsible for writes. For least privilege, use a separate read-only user in `db_analyse_benutzer` / `db_analyse_passwort`.

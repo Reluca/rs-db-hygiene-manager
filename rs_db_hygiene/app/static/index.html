@@ -9468,8 +9468,8 @@ $("#tabs").addEventListener("click", ev => {
   if (b.dataset.tab === "protokoll") ladeProtokoll();
 });
 ["#ziel", "#passiv"].forEach(s => $(s).addEventListener("change", () => { speicher.schreib("dbh_ziel", String(zielJahre())); setzeBedienTooltips(); ladeAlles(false); }));
-async function starteJob(art) {
-  try { await api("job/" + art, { method: "POST" }); }
+async function starteJob(art, nurNeu) {
+  try { await api("job/" + art + (nurNeu ? "?voll=0" : ""), { method: "POST" }); }
   catch (e) { meldung("Nicht gestartet", e.message); }
   pruefe();
 }
@@ -9482,7 +9482,14 @@ async function analyseFragen(art) {
   const dauer = letzte ? `\n\nZuletzt: ${dauerText(letzte)}.` : "";
   const stand = d ? `\n\nBisheriger Stand:\n${attr ? d.tipAttr : d.tip}` : "";
   const gross = grossSatz((await api("einfach").catch(() => null))?.umfang);
-  if (await frage(titel, `${gross ? "⚠ " + gross + "\n\n" : ""}${was}${dauer}${stand}\n\nStarten?`, "Starten")) starteJob(art);
+  const text = `${gross ? "⚠ " + gross + "\n\n" : ""}${was}${dauer}${stand}`;
+  const voll = attr ? S.status?.attribut_voll_zeit : null;
+  if (!voll) { if (await frage(titel, `${text}\n\nStarten?`, "Starten")) starteJob(art); return; }
+  const wahl = `Nur neue Daten: liest nur die seit dem letzten Lauf hinzugekommenen States und ist deutlich kürzer. Daten, die außerhalb der App aus der Mitte gelöscht wurden, fallen erst beim vollständigen Lauf auf.\n\nLetzter vollständiger Lauf: ${zeit(voll)}.`;
+  dialog(titel, `<p style="white-space:pre-line">${esc(text + "\n\n" + wahl)}</p>`, [
+    ["Abbrechen", () => $("#dlg").close()],
+    ["Vollständig", () => { $("#dlg").close(); starteJob(art); }],
+    ["Nur neue Daten", () => { $("#dlg").close(); starteJob(art, true); }, true]]);
 }
 $("#btnAnalyse").onclick = () => analyseFragen("analyse");
 $("#btnAttribute").onclick = () => analyseFragen("attribute");

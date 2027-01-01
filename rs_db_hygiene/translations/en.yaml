@@ -56,6 +56,12 @@ configuration:
   attribut_analyse_tage:
     name: Own weekdays of the attribute analysis
     description: "Nothing selected: it follows the analysis. With an own time or own weekdays it runs independently."
+  attribut_analyse_art:
+    name: Scope of the scheduled attribute analysis
+    description: "vollstaendig (full) reads all states every time, inkrementell (incremental) only those added since the last run. Also applies to starts from Home Assistant."
+  attribut_analyse_voll_tage:
+    name: Full run after days
+    description: "Incremental only: if the last full run is older, a full run is done again. Default 30, 0 = never."
   db_pfad:
     name: Path of the recorder database
     description: Opened read-only.

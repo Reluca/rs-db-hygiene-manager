@@ -4768,5 +4768,12 @@
  "MariaDB Edition": "MariaDB Edition",
  "HA:standard löscht früher als der Recorder:": "HA:standard deletes earlier than the recorder:",
  "HA:standard hält nur {x} Tage, der Recorder {x} Tage – bitte in der App angleichen oder mit „So behalten“ bestätigen.": "HA:standard keeps only {x} days, the recorder {x} days – please align it in the app or confirm with “Keep as is”.",
- "HA:standard ist nicht kürzer als der Recorder": "HA:standard is not shorter than the recorder"
+ "HA:standard ist nicht kürzer als der Recorder": "HA:standard is not shorter than the recorder",
+ "Gelöschte Daten abgleichen": "Comparing deleted data",
+ "Letzter vollständiger Lauf: {x}.": "Last full run: {x}.",
+ "Neue States lesen": "Reading new states",
+ "Nur neue Daten": "New data only",
+ "Nur neue Daten: liest nur die seit dem letzten Lauf hinzugekommenen States und ist deutlich kürzer. Daten, die außerhalb der App aus der Mitte gelöscht wurden, fallen erst beim vollständigen Lauf auf.": "New data only: reads just the states added since the last run and is considerably shorter. Data deleted from the middle of a period outside the app only shows up with a full run.",
+ "Vollständig": "Full",
+ "{x}: {x} neue States": "{x}: {x} new states"
 }

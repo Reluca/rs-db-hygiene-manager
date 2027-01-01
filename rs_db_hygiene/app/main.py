@@ -266,9 +266,25 @@ def _cache_info():
         return None
 
 
+VOLL_TAGE = 30
+
+
+def _attr_voll(opt, voll_zeit, jetzt=None):
+    """Geplante Läufe und Läufe aus HA: vollständig, außer die Option verlangt „nur neue Daten“ und der letzte
+    vollständige Lauf ist jünger als attribut_analyse_voll_tage (0 = nie automatisch vollständig)."""
+    if opt.get("attribut_analyse_art") != "inkrementell" or voll_zeit is None:
+        return True
+    tage = opt.get("attribut_analyse_voll_tage")
+    tage = VOLL_TAGE if tage is None else int(tage)
+    return bool(tage) and (time.time() if jetzt is None else jetzt) - voll_zeit > tage * 86400
+
+
 def _attribut_sync(budget_s=None, mode="attribute", abbruch_event=None):
     db = _db_pfad()
-    erg = analyse.attribut_analyse(db, ATTR, budget_s=budget_s, mode=mode, abbruch_event=abbruch_event)
+    job = Z.job if Z.job is not None else {}
+    if job.get("voll") is None:     # einmal je Job entscheiden, nicht nach jeder Pause neu
+        job["voll"] = _attr_voll(optionen(), analyse.attribut_voll_zeit(ATTR))
+    erg = analyse.attribut_analyse(db, ATTR, budget_s=budget_s, mode=mode, abbruch_event=abbruch_event, voll=job["voll"])
     if erg.get("status") != "complete":
         return erg
     try:   # Die Attributzeilen im heutigen Bestand mit dem frischen Stand nachziehen
@@ -529,7 +545,8 @@ async def status(request):
     await asyncio.to_thread(_integration_abfragen)
     integration = {"da": _INTEGRATION["da"], "exakt": _INTEGRATION["exakt"],      # Chips in der Oberfläche
                    "version": _INTEGRATION["version"] if time.time() - _INTEGRATION["version_zeit"] < 300 else None}
-    return web.json_response({"job": job, "attribut_job": attribute_job,
+    voll_zeit = await asyncio.to_thread(analyse.attribut_voll_zeit, ATTR)
+    return web.json_response({"job": job, "attribut_job": attribute_job, "attribut_voll_zeit": voll_zeit,
                               "letzter_job": Z.letzter_job, "fehler": Z.letzter_fehler, "auszug": Z.auszug,
                               "analyse": info, "attribute": attr, "optionen": optionen(), "datenbank": datenbank.konfiguration_status(),
                               "integration": integration,
@@ -722,7 +739,10 @@ async def job_starten(request):
     if art not in ("analyse", "attribute", "beide"):
         raise web.HTTPNotFound()
     laufend = Z.job
-    ok = await starte_job(art, zusatz={"schritt": "analyse"} if art == "beide" else None)
+    zusatz = {"schritt": "analyse"} if art == "beide" else {}
+    if art != "analyse":     # ?voll=0: nur neue Daten
+        zusatz["voll"] = request.query.get("voll") != "0"
+    ok = await starte_job(art, zusatz=zusatz)
     if not ok:
         return web.json_response({"gestartet": False, "job": laufend,
                                   "fehler": f"Es läuft bereits: {laufend['art'] if laufend else 'ein Job'}"}, status=409)
@@ -3208,7 +3228,7 @@ async def beim_start(app):
             _LOG.info("Unterbrochene Attribut-Analyse wird ab Checkpoint fortgesetzt (Resume %d)",
                       (checkpoint or {}).get("resume_count", 0) + 1)
             nachholen = _cache_version() < analyse.CACHE_VERSION or not os.path.exists(STRUKTUR)
-            await starte_job("attribute", zusatz={"automatisch_fortgesetzt": True, "schritt": "attribute"},
+            await starte_job("attribute", zusatz={"automatisch_fortgesetzt": True, "schritt": "attribute", "voll": False},
                              danach=(lambda: starte_job("analyse")) if nachholen else None)
     except Exception as error:  # noqa: BLE001 – ein unlesbarer Checkpoint darf den App-Start nicht verhindern
         _LOG.error("Checkpoint der Attribut-Analyse nicht lesbar (%s)", type(error).__name__)

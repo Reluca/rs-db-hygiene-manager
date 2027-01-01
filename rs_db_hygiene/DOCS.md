@@ -80,6 +80,19 @@ The app reads the connection from the Recorder configuration (`db_typ: auto`). I
 - A scheduled attribute analysis continues an unfinished one, also one you stopped. An analysis interrupted by a restart is resumed at app start.
 - The button "Analyse starten" runs the analysis only; the attribute analysis has its own button.
 
+## Incremental attribute analysis
+
+| Option | Meaning |
+|---|---|
+| `attribut_analyse_art` | `vollstaendig` (default) reads all states, `inkrementell` only the new ones. Applies to scheduled runs and starts from Home Assistant. |
+| `attribut_analyse_voll_tage` | With `inkrementell`: run in full again when the last full run is older than this many days (default 30, 0 = never). |
+
+The button asks each time. An incremental run builds on the last completed run; without one, or after the database was changed or replaced, it runs in full.
+It reads the new states and then checks the oldest remaining state of every entity, so data removed by the recorder purge or by this app is taken out.
+Until the next full run: states deleted from the middle of a period by other means are still counted, and the day of first use of a partly deleted attribute row stays.
+The figures are then too high, not too low; a deletion run counts again before deleting. The first incremental run builds an index in the app's own working file, which takes time and disk space on large databases.
+The normal analysis is always complete.
+
 ## Default rule `HA:standard`
 
 On a new installation and after "reset to starting rules", `HA:standard` takes over the retention of the recorder (`purge_keep_days`). If that cannot be detected

@@ -24,6 +24,7 @@ import time
 import urllib.error
 import urllib.request
 
+import analyse
 import datenbank
 import probelauf as pl_
 import regeln as rg
@@ -588,13 +589,15 @@ def attr_cache_bereinigen(attr_pfad, cache_pfad, eintraege):
         mid_von = dict(cc.execute("SELECT entity_id, metadata_id FROM entitaet"))
         cc.close()
         ac = sqlite3.connect(attr_pfad, timeout=30)
-        n = 0
+        n, vermerke = 0, []
         for eid, tage in eintraege:
             mid = mid_von.get(eid)
             if mid is not None and tage is not None:
+                vermerke.append((mid, heute - int(tage)))
                 n += ac.execute("DELETE FROM attr_tage WHERE metadata_id = ? AND art IN ('letzt', 'frei') AND tag < ?", (mid, heute - int(tage))).rowcount
         ac.commit()
         ac.close()
+        analyse.attribut_entfernt_vermerken(attr_pfad, vermerke)
         return n
     except (sqlite3.Error, OSError, KeyError, ValueError) as e:
         _LOG.warning("Attribut-Cache nicht bereinigt (%s) – die nächste Attribut-Analyse erneuert ihn", e)

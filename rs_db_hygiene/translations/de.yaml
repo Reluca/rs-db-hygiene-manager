@@ -56,6 +56,12 @@ configuration:
   attribut_analyse_tage:
     name: Eigene Wochentage der Attribut-Analyse
     description: "Ohne Auswahl folgt sie der Analyse; mit eigener Uhrzeit oder eigenen Wochentagen läuft sie unabhängig davon."
+  attribut_analyse_art:
+    name: Umfang der geplanten Attribut-Analyse
+    description: "vollstaendig liest jedes Mal alle States, inkrementell nur die seit dem letzten Lauf neuen. Gilt auch für Starts aus Home Assistant."
+  attribut_analyse_voll_tage:
+    name: Vollständiger Lauf nach Tagen
+    description: "Nur bei inkrementell: Ist der letzte vollständige Lauf älter, läuft wieder vollständig. Vorgabe 30, 0 = nie."
   db_pfad:
     name: Pfad der Recorder-Datenbank
     description: Wird nur lesend geöffnet.

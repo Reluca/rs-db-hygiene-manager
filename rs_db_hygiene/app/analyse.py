@@ -20,6 +20,7 @@ import uuid
 import urllib.request
 
 import bestand
+import attr_inkrementell
 import datenbank
 import struktur
 import zuwachs
@@ -72,6 +73,8 @@ _ATTR_PHASE = {
     "entities": "Neueste States je Entität lesen",
     "aggregate": "Zuordnungen auswerten (Durchgang 1 von 2)",
     "free": "Freie Attribute ermitteln (Durchgang 2 von 2)",
+    "neu": "Neue States lesen",
+    "alt": "Gelöschte Daten abgleichen",
     "save": "Ergebnis speichern",
     "publish": "Ergebnis bereitstellen",
 }
@@ -138,7 +141,9 @@ def attribut_status(attr_pfad):
     pct = None
     if phase == "states" and state["high_state"]:
         pct = min(99, int(100 * state["state_cursor"] / state["high_state"]))
-    elif phase == "entities" and state["high_entity"]:
+    elif phase == "neu" and state["high_state"] > state["group_mid"]:    # group_mid = Stand des letzten Laufs
+        pct = min(99, int(100 * (state["state_cursor"] - state["group_mid"]) / (state["high_state"] - state["group_mid"])))
+    elif phase in ("entities", "alt") and state["high_entity"]:
         pct = min(99, int(100 * state["entity_cursor"] / state["high_entity"]))
     elif phase in ("aggregate", "free", "save") and state["group_total"]:
         done = state["output_rows"] if phase == "save" else state["group_rows"]
@@ -167,6 +172,10 @@ def attribut_fortschritt_text(f, zahl):
         fertig, gesamt, was = f.get("gruppen") or 0, f.get("gruppen_gesamt") or 0, "Zuordnungen"
     elif phase in ("save", "publish"):
         fertig, gesamt, was = f.get("output") or 0, f.get("gruppen_gesamt") or 0, "Ergebniszeilen"
+    elif phase == "neu":
+        return f"{schritt}: {zahl(f.get('zeilen') or 0)} neue States"
+    elif phase == "alt":
+        fertig, gesamt, was = f.get("entities") or 0, 0, "Entitäten"
     elif phase == "entities":
         fertig, gesamt, was = f.get("entities") or 0, 0, "Entitäten"
     else:
@@ -776,7 +785,41 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
     return werte
 
 
-def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, mode="attribute"):
+def attribut_voll_zeit(attr_pfad):
+    """Beginn des letzten vollständigen Laufs, auf dem ein inkrementeller aufsetzen kann; sonst None."""
+    pfad = _attr_job_path(attr_pfad)
+    if not os.path.exists(pfad):
+        return None
+    try:
+        con = sqlite3.connect(f"file:{pfad}?mode=ro", uri=True, timeout=5)
+        try:
+            job = con.execute("SELECT status, phase, started, error_code FROM job WHERE id=1").fetchone()
+            if not job or (job[0] != "complete" and not (job[1] in ("neu", "alt") and _fortsetzbar(job[0], job[3]))):
+                return None
+            hat = con.execute("SELECT 1 FROM sqlite_master WHERE name='stand'").fetchone()
+            r = con.execute("SELECT voll_zeit FROM stand WHERE id=1").fetchone() if hat else None
+            return r[0] if r else job[2]
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return None
+
+
+def attribut_entfernt_vermerken(attr_pfad, eintraege):
+    """Von der App gelöschte Attributzeilen [(metadata_id, erster behaltener Tag)] für den nächsten inkrementellen Lauf."""
+    pfad = _attr_job_path(attr_pfad)
+    if not eintraege or not os.path.exists(pfad):
+        return
+    con = sqlite3.connect(pfad, timeout=30)
+    try:
+        con.executescript(attr_inkrementell.SCHEMA)
+        con.executemany("INSERT INTO entfernt VALUES (?,?)", eintraege)
+        con.commit()
+    finally:
+        con.close()
+
+
+def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, mode="attribute", voll=True):
     """Attribut-Volumen pro Entität und Tag (erste/letzte Verwendung je Attributzeile).
 
     Liest die Recorder-DB strikt lesend in wiederaufnehmbaren state_id-Seiten. Aggregationen
@@ -795,11 +838,32 @@ def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, m
         fingerprint = _attr_fingerprint(db_pfad)
         c = sqlite3.connect(checkpoint_path, timeout=30)
         c.executescript(_ATTR_JOB_SCHEMA)
+        c.executescript(attr_inkrementell.SCHEMA)
         c.row_factory = sqlite3.Row
         row = c.execute("SELECT * FROM job WHERE id = 1").fetchone()
-        resume = bool(row and row["fingerprint"] == fingerprint
-                      and _fortsetzbar(row["status"], row["error_code"]))
-        if resume:
+        passt = bool(row and row["fingerprint"] == fingerprint)
+        resume = bool(passt and _fortsetzbar(row["status"], row["error_code"])
+                      and not (voll and row["phase"] in ("neu", "alt")))   # „vollständig“ ersetzt einen offenen Teil-Lauf
+        # Aufsetzen nur auf einem fertigen Lauf derselben Datenbank; ist die höchste state_id kleiner, wurde sie ersetzt
+        hoechste = None
+        if not voll and not resume and passt and row["status"] == "complete":
+            hoechste = ha.execute("SELECT MAX(state_id) FROM states").fetchone()[0] or 0
+        inkrementell = hoechste is not None and hoechste >= row["high_state"]
+        if inkrementell:
+            c.execute(f"CREATE INDEX IF NOT EXISTS {attr_inkrementell.INDEX} ON attr_groups(metadata_id, last_ts)")
+            c.execute("INSERT OR IGNORE INTO stand VALUES (1, ?)", (row["started"],))
+            alte = json.loads(row["offsets"])
+            high_entity = ha.execute("SELECT MAX(metadata_id) FROM states_meta").fetchone()[0] or 0
+            if os.path.exists(neu):
+                os.remove(neu)
+            c.execute("UPDATE job SET run_id=?, status='running', phase='neu', mode=?, high_state=?, state_cursor=?, state_rows=0, "
+                      "state_pages=0, high_entity=?, entity_cursor=0, entity_rows=0, group_mid=?, group_rows=0, group_total=0, "
+                      "output_cursor=0, output_rows=0, offsets=?, chunk_size=?, started=?, heartbeat=?, resume_count=0, error_code=NULL",
+                      (uuid.uuid4().hex, mode, hoechste, row["high_state"], high_entity, row["high_state"],
+                       json.dumps(versatz_abschnitte(alte[0][0], time.time())), ATTR_SEITEN, time.time(), time.time()))
+            c.commit()
+            _LOG.info("Attribut-Analyse gestartet (nur neue Daten)")
+        elif resume:
             state = dict(row)
             if state["phase"] == "publish":
                 if os.path.exists(attr_pfad):
@@ -826,6 +890,7 @@ def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, m
             _LOG.info("Attribut-Analyse wird ab Checkpoint fortgesetzt (Resume %d)", resume_count)
         else:
             c.executescript("DELETE FROM attr_groups; DELETE FROM attr_usage; DELETE FROM latest; DELETE FROM aggregate;")
+            c.executescript(f"DROP INDEX IF EXISTS {attr_inkrementell.INDEX}; DELETE FROM stand; DELETE FROM entfernt;")
             if os.path.exists(neu):
                 os.remove(neu)
             high_state = ha.execute("SELECT MAX(state_id) FROM states").fetchone()[0] or 0
@@ -838,6 +903,7 @@ def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, m
             c.commit()
             _LOG.info("Attribut-Analyse gestartet; Seitenlimit %d", ATTR_SEITEN)
         abschnitte = json.loads(c.execute("SELECT offsets FROM job WHERE id=1").fetchone()[0])
+        rechner = attr_inkrementell.Rechner(c, lambda ts: _attr_tag(ts, abschnitte))
 
         def speichern(phase=None, **werte):
             if phase is not None:
@@ -895,6 +961,44 @@ def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, m
                         (aid, group_mid, ts or 0, ts or 0, size or 0))
                 c.execute("UPDATE job SET state_cursor=?, state_rows=state_rows+?, state_pages=state_pages+1, heartbeat=? WHERE id=1",
                           (rows[-1][0], len(rows), time.time()))
+                c.commit()
+                if pause_or_abort():
+                    return {"status": "paused"}
+                continue
+
+            if phase == "neu":
+                rows = _attr_query(ha,
+                    "SELECT s.state_id, s.metadata_id, s.last_updated_ts, LENGTH(a.shared_attrs), s.attributes_id "
+                    "FROM states s LEFT JOIN state_attributes a ON a.attributes_id=s.attributes_id "
+                    "WHERE s.state_id > ? AND s.state_id <= ? ORDER BY s.state_id LIMIT ?",
+                    (state["state_cursor"], state["high_state"], state["chunk_size"])).fetchall()
+                if not rows:
+                    speichern("alt", entity_cursor=0, entity_rows=0)
+                    continue
+                c.execute("BEGIN")
+                rechner.seite(rows)
+                c.execute("UPDATE job SET state_cursor=?, state_rows=state_rows+?, state_pages=state_pages+1, heartbeat=? WHERE id=1",
+                          (rows[-1][0], len(rows), time.time()))
+                c.commit()
+                if pause_or_abort():
+                    return {"status": "paused"}
+                continue
+
+            if phase == "alt":
+                mids = attr_inkrementell.naechste_entitaeten(c, state["entity_cursor"])
+                if not mids:
+                    speichern("save", group_total=c.execute("SELECT COUNT(*) FROM aggregate WHERE zeilen > 0").fetchone()[0],
+                              output_cursor=0, output_rows=0)
+                    if os.path.exists(neu):
+                        os.remove(neu)
+                    with sqlite3.connect(neu) as output:
+                        output.executescript(ATTR_SCHEMA)
+                    continue
+                aeltester = attr_inkrementell.aelteste(lambda sql, werte: _attr_query(ha, sql, werte), mids)
+                c.execute("BEGIN")
+                rechner.abgleich(mids, aeltester, state["chunk_size"])
+                c.execute("UPDATE job SET entity_cursor=?, entity_rows=entity_rows+?, heartbeat=? WHERE id=1",
+                          (mids[-1], len(mids), time.time()))
                 c.commit()
                 if pause_or_abort():
                     return {"status": "paused"}
@@ -967,12 +1071,17 @@ def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, m
             if phase == "save":
                 rows = c.execute(
                     "SELECT aggregate_id, metadata_id, tag, art, zeilen, bytes FROM aggregate "
-                    "WHERE aggregate_id > ? ORDER BY aggregate_id LIMIT ?",
+                    "WHERE aggregate_id > ? AND zeilen > 0 ORDER BY aggregate_id LIMIT ?",
                     (state["output_cursor"], state["chunk_size"])).fetchall()
                 if not rows:
                     dauer = time.time() - state["started"]
+                    # Ohne Eintrag war es ein vollständiger Lauf
+                    c.execute("INSERT OR IGNORE INTO stand VALUES (1, ?)", (state["started"],))
+                    voll_zeit = c.execute("SELECT voll_zeit FROM stand WHERE id=1").fetchone()[0]
+                    c.commit()
                     with sqlite3.connect(neu) as output:
                         output.executemany("INSERT OR REPLACE INTO info VALUES (?,?)", [
+                            ("voll_zeit", str(voll_zeit)),
                             ("analyse_zeit", str(time.time())), ("analyse_dauer_s", str(round(dauer, 1))),
                             ("zuordnungen", str(c.execute("SELECT COUNT(*) FROM attr_groups").fetchone()[0])),
                             ("mit_frei", "1"),
