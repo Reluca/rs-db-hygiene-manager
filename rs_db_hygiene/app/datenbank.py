@@ -386,6 +386,21 @@ def verbindungsstatus(target: str) -> dict[str, Any]:
         con.close()
 
 
+def neu_gestartet(seit_s: float) -> bool:
+    """Läuft der MariaDB-Server erst seit weniger als seit_s Sekunden? Bei SQLite oder ohne Antwort False."""
+    try:
+        if optionen()["backend"] != "mariadb":
+            return False
+        con = oeffne("mariadb")
+        try:
+            zeile = con.execute("SELECT VARIABLE_VALUE FROM information_schema.GLOBAL_STATUS WHERE VARIABLE_NAME = 'UPTIME'").fetchone()
+        finally:
+            con.close()
+        return bool(zeile) and float(zeile[0]) < seit_s
+    except (sqlite3.Error, ValueError, OSError):
+        return False
+
+
 def schutzdaten() -> dict[str, Any]:
     resolved = optionen()
     if resolved["backend"] != "mariadb":

@@ -1,4 +1,5 @@
 """Inkrementelle Attribut-Analyse liefert dasselbe wie ein vollständiger Lauf."""
+import os
 import random
 import sqlite3
 import time
@@ -136,3 +137,16 @@ def test_loeschlauf_vermerkt_die_entfernten_attribute(tmp_path):
     assert loeschen.attr_cache_bereinigen(attr, cache, [("sensor.t1", 1)]) > 0
     with sqlite3.connect(analyse._attr_job_path(attr)) as db:
         assert db.execute("SELECT metadata_id FROM entfernt").fetchall() == [(1,)]
+
+
+def test_abgebrochener_vollstaendiger_lauf_behaelt_die_grundlage(tmp_path):
+    db, attr = str(tmp_path / "r.db"), str(tmp_path / "attribute.db")
+    _recorder(db)
+    _states(db, random.Random(5), 1, 60, time.time() - 50 * TAG)
+    assert analyse.attribut_analyse(db, attr)["status"] == "complete"
+    voll = analyse.attribut_voll_zeit(attr)
+    assert analyse.attribut_analyse(db, attr, budget_s=0)["status"] == "paused"
+    analyse.attribut_abbrechen(attr)
+    assert analyse.attribut_voll_zeit(attr) == voll
+    assert analyse.attribut_analyse(db, attr, voll=False, teil_verwerfen=True)["status"] == "complete"
+    assert analyse.attribut_voll_zeit(attr) == voll and not os.path.exists(analyse._basis_pfad(attr))

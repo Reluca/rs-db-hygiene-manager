@@ -41,6 +41,10 @@ POLL_S = 10
 RECORDER_WARTE_S = 60        # So lange darf ein Auftrag dauern, ohne dass „Recorder beschäftigt“ im Protokoll steht
 STILLSTAND_S = 600       # so lange darf die Zahl der alten Zeilen unverändert bleiben
 PAKET_MAX_S = 3600
+ETAPPE_ZEILEN = 250_000      # Größere Löschungen werden in Etappen angestoßen, vom ältesten an
+ETAPPE_PAUSE_S = 10          # Atempause für Datenbank und Recorder zwischen zwei Etappen
+WIEDERHOLUNGEN = 2           # So oft hintereinander wird eine Etappe ohne jeden Fortschritt erneut angestoßen
+DB_WARTE_S = 900             # So lange wartet ein Lauf, bis die Datenbank wieder antwortet
 ANALYSE_MAX_ALTER_S = 26 * 3600
 ANALYSE_FRISCH_S = 6 * 3600     # Läufe aus HA mit älterer Analyse analysieren vorher neu
 LOG_TAKT_S = 60                 # Fortschritt im App-Log
@@ -119,7 +123,8 @@ def backup_laeuft(token, cache_s=20):
     _BACKUP.update(zeit=time.time(), wert=erg)
     return erg
 DIENST_URL = "http://supervisor/core/api/services/recorder/purge_entities"
-JOBNAMEN = {"analyse": "Analyse", "attribute": "Attribut-Analyse", "beide": "Analyse und Attribut-Analyse", "loeschen": "Löschlauf"}
+JOBNAMEN = {"analyse": "Analyse", "attribute": "Attribut-Analyse", "beide": "Analyse und Attribut-Analyse", "loeschen": "Löschlauf",
+            "pruefung": "Datenbankprüfung"}
 
 
 class LoeschFehler(Exception):
@@ -558,7 +563,7 @@ def sperren(p, freigegeben, job, token, aktuell_pkd=None, analyse_pruefen=True):
     startet in diesem Fall vorher selbst eine Analyse."""
     s = []
     if not freigegeben:
-        s.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → DB Hygiene MariaDB Edition → Konfiguration); wirkt nach dem Speichern sofort, ohne Neustart der App.")
+        s.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → DB Hygiene MariaDB Edition → Konfiguration); wirkt erst nach einem Neustart der App.")
     if job:
         s.append(f"Es läuft bereits: {JOBNAMEN.get(job.get('art'), job.get('art'))}.")
     if analyse_pruefen and time.time() - float(p["analyse_zeit"]) > ANALYSE_MAX_ALTER_S:
@@ -916,6 +921,108 @@ class Lauf:
         self.fortschritt.pop("backup", None)
         return s
 
+    def _etappen(self, mids, grenze_ts, zeilen):
+        """Zwischengrenzen für große Mengen, die letzte ist grenze_ts. Nur mit exaktem Zeitpunkt möglich;
+        nie wird über grenze_ts hinaus gelöscht."""
+        n = -(-zeilen // ETAPPE_ZEILEN)
+        if not self.exakt or n < 2:
+            return [grenze_ts]
+        frage = ",".join("?" * len(mids))
+        try:
+            con = _db(self.db)
+            try:
+                aelteste = con.execute(f"SELECT MIN(last_updated_ts) FROM states WHERE metadata_id IN ({frage})", list(mids)).fetchone()[0]
+            finally:
+                con.close()
+        except sqlite3.Error:
+            return [grenze_ts]
+        if aelteste is None or aelteste >= grenze_ts:
+            return [grenze_ts]
+        return [aelteste + (grenze_ts - aelteste) * k / n for k in range(1, n)] + [grenze_ts]
+
+    def _warte_auf_db(self, mids, grenze_ts):
+        """Zeilen je metadata_id, sobald die Datenbank wieder antwortet; None, wenn sie ausbleibt oder abgebrochen wird."""
+        seit = self.uhr()
+        while True:
+            try:
+                return _zaehle(self.db, mids, grenze_ts)
+            except (sqlite3.Error, OSError):
+                if self.abbruch or self.uhr() - seit > DB_WARTE_S:
+                    return None
+                self.fortschritt["aktuell"] = f"wartet auf die Datenbank seit {dauer_text(self.uhr() - seit)}"
+                self.schlafe(POLL_S)
+
+    @staticmethod
+    def _ursache(ergebnis, neustart):
+        if neustart:
+            return (f"{ergebnis}. Der Datenbankserver wurde während des Laufs neu gestartet, zum Beispiel wegen Speichermangel. "
+                    "Prüfe seinen Arbeitsspeicher")
+        return f"{ergebnis}. Prüfe, ob der Datenbankserver läuft und genug Arbeitsspeicher hat, und sieh ins Protokoll von Home Assistant"
+
+    def _loesche_states(self, entity_ids, tage, grenze_ts, vorher, eintrag):
+        """Löscht in Etappen bis grenze_ts und stößt nach Stillstand oder Verbindungsabriss den Rest erneut an.
+        vorher: {metadata_id: Zeilen bis grenze_ts}. Liefert (Rest je metadata_id, Ergebnis)."""
+        mids, gesamt = list(vorher), sum(vorher.values())
+        stufen = self._etappen(mids, grenze_ts, gesamt)
+        rest = dict(vorher)
+        basis = self.fortschritt.get("geloescht", 0)
+        name = self.fortschritt.get("aktuell", "")
+        for nr, bis in enumerate(stufen, 1):
+            letzte = nr == len(stufen)
+            offen = dict(rest) if letzte else self._warte_auf_db(mids, bis)
+            if offen is None:
+                return rest, self._ursache("Datenbank nicht erreichbar", False)
+            if not sum(offen.values()):
+                continue
+            if len(stufen) > 1:
+                self.fortschritt["aktuell"] = f"{name} · Etappe {nr}/{len(stufen)}"
+            beginn, versuche, wiederholt = time.time(), 0, 0
+            bisher = gesamt - sum(rest.values())
+            while True:
+                gesendet = time.monotonic()
+                self.fortschritt["basis"] = basis + bisher
+                try:
+                    self._states_loeschen(entity_ids, tage, bis)
+                    z, ergebnis = self._warte(mids, bis, offen)
+                except urllib.error.HTTPError:      # Home Assistant lehnt ab: Meldung unverändert weitergeben
+                    raise
+                except (sqlite3.Error, OSError) as e:      # urllib.error.URLError ist ein OSError
+                    _LOG.warning("Löschlauf: Datenbank oder Home Assistant nicht erreichbar (%s)", type(e).__name__)
+                    z, ergebnis = None, "nicht erreichbar"
+                if ergebnis == "fertig":
+                    break
+                if ergebnis not in ("Stillstand", "nicht erreichbar"):
+                    return self._warte_auf_db(mids, grenze_ts) or rest, ergebnis
+                neustart = datenbank.neu_gestartet(time.monotonic() - gesendet)
+                jetzt = self._warte_auf_db(mids, bis)
+                if jetzt is None:
+                    return rest, self._ursache("Datenbank nicht erreichbar", neustart)
+                versuche = 0 if sum(jetzt.values()) < sum(offen.values()) else versuche + 1
+                wiederholt += 1
+                bisher += sum(offen.values()) - sum(jetzt.values())
+                offen = jetzt
+                if not sum(offen.values()):
+                    break
+                if versuche > WIEDERHOLUNGEN or self.abbruch:
+                    return self._warte_auf_db(mids, grenze_ts) or rest, self._ursache("Stillstand", neustart)
+                _LOG.warning("Löschlauf: %s%s – noch %s Zeilen, wird erneut angestoßen", "Stillstand" if ergebnis == "Stillstand" else "Verbindung verloren",
+                             " (Datenbankserver wurde neu gestartet)" if neustart else "", zahl_text(sum(offen.values())))
+                self.schlafe(ETAPPE_PAUSE_S)
+            neu = self._warte_auf_db(mids, grenze_ts)
+            if neu is None:
+                return rest, self._ursache("Datenbank nicht erreichbar", False)
+            weg, rest = sum(rest.values()) - sum(neu.values()), neu
+            if len(stufen) > 1:
+                eintrag.setdefault("etappen", []).append({"bis": bis, "geloescht": weg, "dauer_s": round(time.time() - beginn, 1), "wiederholt": wiederholt})
+                _LOG.info("Etappe %d/%d fertig: %s Zeilen, noch %s", nr, len(stufen), zahl_text(weg), zahl_text(sum(rest.values())))
+                self._schreibe()
+                if not letzte:
+                    if self.abbruch:
+                        return rest, "abgebrochen"
+                    self.schlafe(ETAPPE_PAUSE_S)
+        self.fortschritt.pop("basis", None)
+        return rest, "fertig" if not sum(rest.values()) else "Stillstand"
+
     def _warte(self, mids, grenze_ts, vorher):
         """Bis HA die alten Zeilen gelöscht hat (0), sich nichts mehr tut oder die Zeit abläuft.
 
@@ -936,7 +1043,7 @@ class Lauf:
             neu = sum(z.values())
             self.fortschritt["aktuell_rest"] = neu
             # live mitzählen: bisherige Pakete + in diesem Paket schon gelöscht
-            self.fortschritt["geloescht"] = self.prot["geloescht"] + max(0, summe_vorher - neu)
+            self.fortschritt["geloescht"] = self.fortschritt.get("basis", self.prot["geloescht"]) + max(0, summe_vorher - neu)
             jetzt = self.uhr()
             if neu == 0:
                 if backup_seit is not None:
@@ -1026,8 +1133,8 @@ class Lauf:
         except sqlite3.Error:
             attr_kand = {}
         self._warte_auf_backup(f"Nachzug {eid}")
-        self._states_loeschen([eid], d2, grenze_ts)
-        nachher, ergebnis = self._warte([mid], grenze_ts, {mid: vorher})
+        nachher, ergebnis = self._loesche_states([eid], d2, grenze_ts, {mid: vorher}, eintrag)
+        self.fortschritt.pop("basis", None)
         self.prot["attr_geloescht"] = self.prot.get("attr_geloescht", 0) + _attr_messen(self.db, attr_kand, eintrag, {eid: mid})
         geloescht = vorher - nachher[mid]
         eintrag["je_entitaet"][eid]["nachher"] = nachher[mid]
@@ -1255,8 +1362,9 @@ class Lauf:
                   "lokale Mitternacht (volle Kalendertage)" if self.exakt else "jetzt minus keep_days (Integration ohne purge_states)")
         try:
             if self.db_pruefung:
-                self.fortschritt["aktuell"] = "Datenbankdatei wird auf Schäden geprüft"
+                self.fortschritt.update(aktuell="Datenbankdatei wird auf Schäden geprüft", prueft=True)
                 self.db_pruefung(lambda: self.abbruch)
+                self.fortschritt.update(aktuell="", prueft=False)
             # Stufe B zuerst und mit eigener Obergrenze – sie ist klein und schnell und kommt so auch
             # dann an die Reihe, wenn die States die Grenze füllen oder ein States-Paket den Lauf beendet
             self._fuehre_b_aus(self.p.get("grenze_b", self.p["grenze"]))
@@ -1312,8 +1420,8 @@ class Lauf:
                         attr_kand = _attr_kandidaten(self.db, mids, grenze_ts)
                     except sqlite3.Error:
                         attr_kand = {}
-                    self._states_loeschen(auswahl, d, grenze_ts)
-                    nachher, ergebnis = self._warte(mids, grenze_ts, {m: vorher[m] for m in mids})
+                    nachher, ergebnis = self._loesche_states(auswahl, d, grenze_ts, {m: vorher[m] for m in mids}, eintrag)
+                    self.fortschritt.pop("basis", None)
                     self.prot["attr_geloescht"] = self.prot.get("attr_geloescht", 0) + _attr_messen(
                         self.db, attr_kand, eintrag, {e: mid[e] for e in auswahl})
                     geloescht = summe - sum(nachher.values())

@@ -1,49 +1,73 @@
 # DB Hygiene MariaDB Edition
 
+**English** · [Deutsch](README.de.md)
+
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-%E2%89%A5%202026.10.0-18BCF2.svg)](https://www.home-assistant.io/)
 [![Validate](https://img.shields.io/github/actions/workflow/status/Reluca/rs-db-hygiene-manager/validate.yml?branch=mariadb-hybrid-adapter&label=validate)](https://github.com/Reluca/rs-db-hygiene-manager/actions/workflows/validate.yml)
 [![hassfest](https://img.shields.io/github/actions/workflow/status/Reluca/rs-db-hygiene-manager/hassfest.yml?branch=mariadb-hybrid-adapter&label=hassfest)](https://github.com/Reluca/rs-db-hygiene-manager/actions/workflows/hassfest.yml)
 [![License](https://img.shields.io/github/license/Reluca/rs-db-hygiene-manager)](LICENSE)
 
-Retention times per entity for the Home Assistant recorder database.
+Keeps the Home Assistant database lean and healthy: individual retention times per entity, recovery of long-term data and checks for damage.
 
 > **DB Hygiene MariaDB Edition** is an independent edition with MariaDB support for large databases, with its own version numbers starting at 1.0.0. It builds on [RS DB Hygiene Manager](https://github.com/Raketenschnecke/rs-db-hygiene-manager) by Andreas Felsch (MIT) and on the MariaDB work of [seebaer1976](https://github.com/seebaer1976/rs-db-hygiene-manager). Please report problems [here](https://github.com/Reluca/rs-db-hygiene-manager/issues), not to the original project.
 >
-> It uses the same technical IDs (`rs_db_hygiene`) as the original, so rules, settings and entity IDs stay. **The original and this edition cannot be installed side by side.** Version numbers 0.x in this documentation and the screenshots refer to the original project.
+> It uses the same technical IDs (`rs_db_hygiene`) as the original, so rules, settings and entity IDs stay. **The original and this edition cannot be installed side by side.** Version numbers 0.x in this documentation refer to the original project.
 
-<a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-introduction.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-introduction.png" alt="Comparison: Home Assistant alone deletes the details of all entities after 10 days and keeps long-term statistics forever; with DB Hygiene MariaDB Edition every entity can have its own retention times" width="100%"></a>
+<a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/00-data-retention.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/00-data-retention.png" alt="Comparison: Home Assistant alone deletes the details of all entities after 10 days and keeps long-term statistics forever; with DB Hygiene MariaDB Edition every entity can have its own retention times" width="100%"></a>
 
-The repository consists of two parts that share one version number:
+*How data retention works: Home Assistant compared with DB Hygiene MariaDB Edition*
 
-- **App** `rs_db_hygiene/`: web interface (Ingress) with analysis, rules, dry run and deletion run. From 0.7.5 it also restores long-term data from a backup or moves it to a new sensor.
-- **Integration** `custom_components/rs_db_hygiene/`: device “DB Hygiene MariaDB Edition” with sensors, buttons and services. It deletes statistics and events through the recorder queue.
+## How the app and the integration work together
 
-> **Important – two installations needed:** the **Marketplace** (Settings → Marketplace, built into Home Assistant since 2026.11; formerly HACS) can only install the **integration**. The **app** (the actual web interface and analysis) is not available through the Marketplace; it is installed separately through the Home Assistant **App Store** (add-on store) by adding this repository there. The integration alone does nothing useful: it needs the running app. See [Installation](#installation).
+DB Hygiene MariaDB Edition consists of two components: the app and the integration.
 
-Quality: the integration meets the requirements of the **Bronze** tier of the Home Assistant [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/). This is our own assessment against the published criteria, not an official rating by Home Assistant; the status of every rule is listed in [`quality_scale.yaml`](custom_components/rs_db_hygiene/quality_scale.yaml).
+**The app does the actual work.** It analyses the database, manages your rules, shows in advance what would be deleted and controls the deletion run. It also restores long-term data and checks the database for damage. You do everything in its web interface.
+
+**A tool for the engine room.** Once set up, the app works quietly in the background, ideally controlled only by your automations. That is why all analyses and charts are in the app, not on your dashboards.
 
 Requirements: Home Assistant OS or Supervised 2026.10 or later (the app needs the Supervisor, so Home Assistant Container and Core installations cannot run it), a Recorder database using SQLite or MariaDB, and a 64-bit system (`amd64` or `aarch64`, for example a Raspberry Pi 4/5 with 64-bit Home Assistant OS, Home Assistant Green/Yellow or an Apple Silicon Mac running Home Assistant OS in a VM). See [Hardware](#hardware) for small devices.
 
-Languages: the app, the status report and the integration are available in German and English. The app follows the language of your Home Assistant user profile, the status report the system language of Home Assistant (or the field `sprache`).
+**The integration connects the app and Home Assistant.** It works in two directions:
 
-Design: two themes, `rs-classic` (default) and the new `rs-aura`, each in light and dark. See [Themes](#themes).
+- **From the app to Home Assistant:** the app only reads the database and never writes to it. During a deletion run it passes the jobs to the integration, and Home Assistant deletes the data.
+- **From Home Assistant to the app:** the integration lets you control the app from Home Assistant, for example with an automation that starts the deletion run every night. Its sensors report the status and the result.
+
+**Install both parts.** Without the integration, the app can only delete states, but no 5-minute statistics, long-term statistics or events, and automations cannot control it. Without the app, the integration has nothing to do.
+
+They are installed in different places: the app from the App Store, the integration from the Marketplace. See [Installation](#installation).
+
+## At a glance
+
+**Requirements:** Home Assistant OS or Supervised 2026.10 or later (the app needs the Supervisor, so Home Assistant Container and Core installations cannot run it), recorder with SQLite or MariaDB, 64-bit system (`amd64` or `aarch64`, for example a Raspberry Pi 4/5 with 64-bit Home Assistant OS, Home Assistant Green/Yellow or an Apple Silicon Mac running Home Assistant OS in a VM). See [Hardware](#hardware) for small devices.
+
+**Languages:** The app, the status report and the integration are available in German and English. The app follows the language of your Home Assistant user profile, the status report the system language of Home Assistant (or the field `sprache`).
+
+**Design:** Two themes, `rs-classic` (default) and the new `rs-aura`, each in light and dark. See [Themes](#themes).
+
+**Quality:** The integration meets the requirements of the **Bronze** tier of the Home Assistant [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/). This is our own assessment against the published criteria, not an official rating by Home Assistant; the status of every rule is listed in [`quality_scale.yaml`](custom_components/rs_db_hygiene/quality_scale.yaml).
+
+## How it works inside
+
+**Open the interactive module map:** [English](https://raketenschnecke.github.io/rs-db-hygiene-manager/module-map.html) · [Deutsch](https://raketenschnecke.github.io/rs-db-hygiene-manager/module-map.de.html)
+
+It shows which module uses which, where the app, the integration and Home Assistant meet, and the main processes step by step.
 
 ## Screenshots
 
-Click an image to open it in full size. The version shown is noted under each image. These images show the theme `rs-classic`; the same views in the new theme are under [Themes](#themes).
+Click an image to open it in full size. All still images show version 1.3.0 with generated demo data. These images show the theme `rs-classic`; the same views in the new theme are under [Themes](#themes).
 
 <table>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-cockpit.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/01-cockpit.png" alt="Cockpit with tiles and data volume by integration, device and entity"></a><br><sub>Cockpit: current data with daily trend lines, deletable now and forecast per table; data volume by integration, device and entity (0.7.4)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/02-recommendations.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/02-recommendations.png" alt="Recommendations with the heavy writers and suggested rules"></a><br><sub>Recommendations: “Who writes the most?” and suggested rules (0.7.1)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/01-cockpit.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/01-cockpit.png" alt="Cockpit with tiles and data volume by integration, device and entity"></a><br><sub>Cockpit: current data with daily trend lines, deletable now and forecast per table; data volume by integration, device and entity</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/02-recommendations.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/02-recommendations.png" alt="Recommendations with the heavy writers and suggested rules"></a><br><sub>Recommendations: “Who writes the most?” and suggested rules</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/03-events.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/03-events.png" alt="Events tab with retention times and breakdown per event type"></a><br><sub>Events tab: retention times, growth and current rows per event type (0.7.1)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules-check.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/04-rules-check.png" alt="Rules tab with rule-set check, retention times, hits and recommendations"></a><br><sub>Rules with rules check (dead patterns, maintenance hints), retention times, hits and recommendations (0.7.4)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/03-events.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/03-events.png" alt="Events tab with retention times and breakdown per event type"></a><br><sub>Events tab: retention times, growth and current rows per event type</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/04-rules-check.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/04-rules-check.png" alt="Rules tab with rule-set check, retention times, hits and recommendations"></a><br><sub>Rules with rules check (dead patterns, maintenance hints), retention times, hits and recommendations</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png" alt="Forecast per rule"></a><br><sub>Forecast per rule: effect, savings and current rows (0.7.1)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast-active.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast-active.png" alt="Growth forecast of the database (2 years) with the previous size and the forecasts with and without rules, with the start of the Hygiene Manager highlighted"></a><br><sub>Growth forecast (2 years, 0.7.1). The highlighted area marks the DB Hygiene MariaDB Edition in action since its first deletion run on 10 Oct 2026: the database dropped from about 22 GB to 4 GB</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/05-forecast-per-rule.png" alt="Forecast per rule"></a><br><sub>Forecast per rule: effect, savings and current rows</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/06-growth-forecast-active.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/06-growth-forecast-active.png" alt="Growth forecast of the database with and without rules"></a><br><sub>Growth forecast of the database, with and without rules</sub></td>
   </tr>
 </table>
 
@@ -55,8 +79,8 @@ To switch, open Settings → Apps → DB Hygiene MariaDB Edition → Configurati
 
 <table>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/01-cockpit.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/01-cockpit.png" alt="Cockpit in the theme rs-aura, light"></a><br><sub>rs-aura light (0.7.4)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/01-cockpit.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/01-cockpit.png" alt="Cockpit in the theme rs-aura, dark"></a><br><sub>rs-aura dark (0.7.4)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-light/01-cockpit.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-light/01-cockpit.png" alt="Cockpit in the theme rs-aura, light"></a><br><sub>rs-aura light</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-dark/01-cockpit.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-dark/01-cockpit.png" alt="Cockpit in the theme rs-aura, dark"></a><br><sub>rs-aura dark</sub></td>
   </tr>
 </table>
 
@@ -65,28 +89,34 @@ To switch, open Settings → Apps → DB Hygiene MariaDB Edition → Configurati
 
 <table>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/02-recommendations.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/02-recommendations.png" alt="Recommendations in rs-aura, light"></a><br><sub>Recommendations, light (0.7.4)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/02-recommendations.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/02-recommendations.png" alt="Recommendations in rs-aura, dark"></a><br><sub>Recommendations, dark (0.7.4)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-light/02-recommendations.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-light/02-recommendations.png" alt="Recommendations in rs-aura, light"></a><br><sub>Recommendations, light</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-dark/02-recommendations.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-dark/02-recommendations.png" alt="Recommendations in rs-aura, dark"></a><br><sub>Recommendations, dark</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/03-events.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/03-events.png" alt="Events in rs-aura, light"></a><br><sub>Events, light (0.7.4)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/03-events.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/03-events.png" alt="Events in rs-aura, dark"></a><br><sub>Events, dark (0.7.4)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-light/03-events.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-light/03-events.png" alt="Events in rs-aura, light"></a><br><sub>Events, light</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-dark/03-events.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-dark/03-events.png" alt="Events in rs-aura, dark"></a><br><sub>Events, dark</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/04-rules-check.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/04-rules-check.png" alt="Rules with rule check in rs-aura, light"></a><br><sub>Rules with rule check, light (0.7.4)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/04-rules-check.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/04-rules-check.png" alt="Rules with rule check in rs-aura, dark"></a><br><sub>Rules with rule check, dark (0.7.4)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-light/04-rules-check.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-light/04-rules-check.png" alt="Rules with rule check in rs-aura, light"></a><br><sub>Rules with rule check, light</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-dark/04-rules-check.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-dark/04-rules-check.png" alt="Rules with rule check in rs-aura, dark"></a><br><sub>Rules with rule check, dark</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/05-forecast-per-rule.png" alt="Forecast per rule in rs-aura, light"></a><br><sub>Forecast per rule, light (0.7.4)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/05-forecast-per-rule.png" alt="Forecast per rule in rs-aura, dark"></a><br><sub>Forecast per rule, dark (0.7.4)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-light/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-light/05-forecast-per-rule.png" alt="Forecast per rule in rs-aura, light"></a><br><sub>Forecast per rule, light</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-dark/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-dark/05-forecast-per-rule.png" alt="Forecast per rule in rs-aura, dark"></a><br><sub>Forecast per rule, dark</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/06-growth-forecast-active.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-light/06-growth-forecast-active.png" alt="Growth forecast (2 years) in rs-aura, light"></a><br><sub>Growth forecast (2 years), light (0.7.4)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/06-growth-forecast-active.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/rs-aura-dark/06-growth-forecast-active.png" alt="Growth forecast (2 years) in rs-aura, dark"></a><br><sub>Growth forecast (2 years), dark (0.7.4)</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-light/06-growth-forecast-active.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-light/06-growth-forecast-active.png" alt="Growth forecast in rs-aura, light"></a><br><sub>Growth forecast, light</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-dark/06-growth-forecast-active.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/rs-aura-dark/06-growth-forecast-active.png" alt="Growth forecast in rs-aura, dark"></a><br><sub>Growth forecast, dark</sub></td>
   </tr>
 </table>
 
 </details>
+
+**Simple view** with the next step, and the question before an attribute analysis:
+
+<a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/09-simple-view.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/09-simple-view.png" alt="Simple view with the next step and three retention templates" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/08-analysis-dialog.png"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/08-analysis-dialog.png" alt="Dialog of the attribute analysis: full run or new data only" width="100%"></a>
 
 All images: [`rs-aura-light`](docs/screenshots/rs-aura-light), [`rs-aura-dark`](docs/screenshots/rs-aura-dark).
 
@@ -207,18 +237,44 @@ Example YAML: [`docs/example_automation_repack.yaml`](docs/example_automation_re
 
 ## Restore and move long-term data
 
-New in 0.7.5. Deleted too much, replaced a sensor, or a gap in the statistics? The app adds the missing hours without restoring the whole backup.
+New in 0.7.5, extended in 0.7.6 (meters, angles, damaged databases, CSV files). Deleted too much, replaced a sensor, or a gap in the statistics? The app adds the missing hours without restoring the whole backup.
 
-<a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/07-restore-workflow.gif"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/07-restore-workflow.gif" alt="Restore in six steps: select entities, read a backup, check the missing hours, preview, add the data, done" width="800"></a>
+<a href="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/07-restore-workflow.gif"><img src="https://raw.githubusercontent.com/Reluca/rs-db-hygiene-manager/mariadb-hybrid-adapter/docs/screenshots/07-restore-workflow.gif" alt="Restore in six steps: select entities, read a backup, check the missing hours, preview, add the data, done" width="800"></a>
 
-- **Restore from a backup:** select entities in the tab “Entitäten” (entities), choose “Restore …” and pick a backup, encrypted or not. A single database file in the `share` folder works as well, for example from an old system.
+- **Restore from a backup:** select entities in the tab “Entitäten” (entities), choose “Restore …” and pick a backup, encrypted or not. A single database file in the `share` folder works as well, for example from an old system. If it is damaged, the app extracts what is still readable.
+- **Import your own data:** long-term data from any other source as a CSV file in a fixed format, even from before your Home Assistant installation. The app offers a template, its help explains the columns.
 - **Move to a new sensor:** the new sensor takes over the long-term data of the old one. If that data is still in Home Assistant, no backup is needed.
 - **Replace faulty values:** existing values stay unchanged unless you choose to replace them for a period in the preview. The app saves the old values first, so you can undo this for the last 20 restores.
 - **Check before changes:** before every deletion run and every restore the app checks the database for damage. If it finds any, it changes nothing and tells you.
 
-**What it cannot do:** meters (energy, gas, water), angles such as wind direction, and short-term data such as “light on/off”. It restores the hourly values (mean, minimum, maximum) of sensors with measurements. The entity must exist in Home Assistant. Added hours cannot be undone, so make a backup first.
+**What it covers:** the hourly values of sensors with measurements, of meters (energy, gas, water), of angles such as wind direction (needs the integration), and external statistics that an integration writes itself. Different units are converted. Data of deleted entities can be restored too if you select it explicitly.
+
+**What it cannot do:** short-term data such as “light on/off”. Added hours cannot be undone, so make a backup first. Overview: [What can be restored, and what cannot](rs_db_hygiene/DOCS.md#what-can-be-restored-and-what-cannot).
 
 The app needs access to your backups for this, see [Security and permissions](#security-and-permissions). Details: [documentation of the app](rs_db_hygiene/DOCS.md#restore-and-move-long-term-data).
+
+## Check for a damaged database
+
+New in 0.7.6. Before every deletion run and every restore the app checks the Home Assistant database file for damage, read-only. If it finds any, it stops deletion runs and restores, shows a red banner and, with the integration, a message under Settings → System → Repairs. It does not repair the database.
+
+We tested these cases. The damage was created on purpose, except for the one from the production system:
+
+| Type of damage | Quick check | Full check | As import source |
+|---|---|---|---|
+| Index points to wrong rows | **not detected** | detected | rest readable |
+| Index pages destroyed | detected | detected | rest readable |
+| Data pages destroyed | detected | detected | rest readable |
+| Start of the file destroyed | detected | detected | rest readable |
+| File cut off | detected | detected | rest readable |
+| File copied while in use and therefore inconsistent | detected | detected | rest readable |
+| Damaged database from a production system | detected | detected | accepted |
+| Intact SQLite database | no damage | no damage | accepted |
+
+Database from the production system: A 33 GB database from a Home Assistant system in daily use. The damage occurred there by itself; we did not create it. The history (states), the 5-minute statistics and some indexes are damaged. The long-term data is intact, so the file can still serve as an import source.
+
+For an import source the app checks only the long-term data, because that is all it reads from it. Damage elsewhere does not matter. “Rest readable” means the app extracts every hour that was not on a destroyed page. Other kinds of damage than those tested are possible; the check is no guarantee.
+
+The quick check runs before deletion runs and restores started in the app. The full check runs before deletion runs started from Home Assistant, and at night if there was no such run in the last 24 hours; it can be switched off on weak hardware. Details: [documentation of the app](rs_db_hygiene/DOCS.md#check-for-a-damaged-database).
 
 ## Status report (weekly mail)
 
@@ -239,10 +295,11 @@ The integration provides these actions. All of them require an administrator; au
 |---|---|
 | `rs_db_hygiene.loeschlauf_starten` | Starts a deletion run in the app with all active rules, or only with the rule given in `regel`. Needs “Deletion enabled” and “Automation enabled” in the app configuration. |
 | `rs_db_hygiene.analyse_starten` | Starts the analysis in the app (read-only). |
-| `rs_db_hygiene.attribut_analyse_starten` | Starts the attribute analysis in the app (read-only, about 5–10 minutes). |
+| `rs_db_hygiene.attribut_analyse_starten` | Starts the attribute analysis in the app (read-only, minutes to many hours, depending on the size of the database). |
 | `rs_db_hygiene.bericht_erstellen` | Returns the status report as response data, see [Status report](#status-report-weekly-mail). |
 | `rs_db_hygiene.purge` | Deletes rows of the 5-minute statistics, the long-term statistics or events for the names given in `namen`. Called by the app during a deletion run. |
 | `rs_db_hygiene.purge_states` | Deletes the states of the given entities before an exact point in time (`vor_ts`). Called by the app during a deletion run. |
+| `rs_db_hygiene.winkel_importieren` | Imports hourly long-term statistics of angles, including their weight, and overwrites existing hours. Called by the app during a restore. |
 
 > **Caution:** `purge` and `purge_states` delete immediately and permanently, without the rules, limits and locks of the app. Calling them yourself is not needed for normal use; with `purge`, `nur_zaehlen: true` only counts the rows.
 
@@ -306,7 +363,7 @@ This edition is based on [RS DB Hygiene Manager](https://github.com/Raketenschne
 | Supervisor API (`hassio_api`) | Information about the system, running backups and the app itself; connection to the integration |
 | Supervisor role `backup` (from 0.7.5) | List your backups and read the one you select, for restoring long-term data |
 | Home Assistant configuration folder, read-only | The database, the entity list and the check where entities are used |
-| `share` folder, read-only | Backup files that Home Assistant does not know itself, and single database files to restore from |
+| `share` folder, read-only | Backup files that Home Assistant does not know itself, and single database files or CSV files to import from |
 
 **About the role `backup`:** technically it also allows creating, deleting and restoring backups, because Home Assistant offers no read-only role. The app does not use this: all requests except list (including a refresh of the list), details and download are blocked in the code, and an automatic test checks this with every change.
 

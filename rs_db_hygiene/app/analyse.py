@@ -785,9 +785,17 @@ def analyse(db_pfad, cache_pfad, zustaende, registry, geloescht, purge_keep_days
     return werte
 
 
+def _basis_pfad(attr_pfad):
+    """Arbeitsdatei des letzten fertigen Laufs, solange ein neuer vollständiger Lauf noch nicht fertig ist."""
+    return _attr_job_path(attr_pfad) + ".basis"
+
+
 def attribut_voll_zeit(attr_pfad):
     """Beginn des letzten vollständigen Laufs, auf dem ein inkrementeller aufsetzen kann; sonst None."""
-    pfad = _attr_job_path(attr_pfad)
+    return _voll_zeit(_attr_job_path(attr_pfad)) or _voll_zeit(_basis_pfad(attr_pfad))
+
+
+def _voll_zeit(pfad):
     if not os.path.exists(pfad):
         return None
     try:
@@ -807,19 +815,44 @@ def attribut_voll_zeit(attr_pfad):
 
 def attribut_entfernt_vermerken(attr_pfad, eintraege):
     """Von der App gelöschte Attributzeilen [(metadata_id, erster behaltener Tag)] für den nächsten inkrementellen Lauf."""
-    pfad = _attr_job_path(attr_pfad)
-    if not eintraege or not os.path.exists(pfad):
-        return
-    con = sqlite3.connect(pfad, timeout=30)
-    try:
-        con.executescript(attr_inkrementell.SCHEMA)
-        con.executemany("INSERT INTO entfernt VALUES (?,?)", eintraege)
-        con.commit()
-    finally:
-        con.close()
+    for pfad in (_attr_job_path(attr_pfad), _basis_pfad(attr_pfad)):
+        if not eintraege or not os.path.exists(pfad):
+            continue
+        con = sqlite3.connect(pfad, timeout=30)
+        try:
+            con.executescript(attr_inkrementell.SCHEMA)
+            con.executemany("INSERT INTO entfernt VALUES (?,?)", eintraege)
+            con.commit()
+        finally:
+            con.close()
 
 
-def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, mode="attribute", voll=True):
+def _attr_basis_wechseln(attr_pfad, *, voll, neu_beginnen, verwerfen):
+    """Vor dem Lauf die Arbeitsdatei wählen: Ein neuer vollständiger Lauf legt den fertigen Stand beiseite, statt ihn zu
+    leeren; „nur neue Daten“ holt ihn zurück, wenn der vollständige Lauf nicht fertig geworden ist."""
+    pfad, basis = _attr_job_path(attr_pfad), _basis_pfad(attr_pfad)
+    job = None
+    if os.path.exists(pfad):
+        con = sqlite3.connect(pfad, timeout=30)
+        try:
+            job = con.execute("SELECT status, phase, error_code FROM job WHERE id=1").fetchone()
+        except sqlite3.Error:
+            pass
+        finally:
+            con.close()
+    offen = bool(job and _fortsetzbar(job[0], job[2]))
+    tragfaehig = bool(job and (job[0] == "complete" or (job[1] in ("neu", "alt") and offen)))
+    if voll:
+        if tragfaehig and (neu_beginnen or not offen or job[1] in ("neu", "alt")):
+            os.replace(pfad, basis)
+        elif job and neu_beginnen:
+            os.remove(pfad)
+    elif os.path.exists(basis) and not tragfaehig and (verwerfen or not offen):
+        os.replace(basis, pfad)
+
+
+def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, mode="attribute", voll=True,
+                     neu_beginnen=False, teil_verwerfen=False):
     """Attribut-Volumen pro Entität und Tag (erste/letzte Verwendung je Attributzeile).
 
     Liest die Recorder-DB strikt lesend in wiederaufnehmbaren state_id-Seiten. Aggregationen
@@ -836,13 +869,14 @@ def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, m
     try:
         ha = oeffne_ha_db(db_pfad)
         fingerprint = _attr_fingerprint(db_pfad)
+        _attr_basis_wechseln(attr_pfad, voll=voll, neu_beginnen=neu_beginnen, verwerfen=teil_verwerfen)
         c = sqlite3.connect(checkpoint_path, timeout=30)
         c.executescript(_ATTR_JOB_SCHEMA)
         c.executescript(attr_inkrementell.SCHEMA)
         c.row_factory = sqlite3.Row
         row = c.execute("SELECT * FROM job WHERE id = 1").fetchone()
         passt = bool(row and row["fingerprint"] == fingerprint)
-        resume = bool(passt and _fortsetzbar(row["status"], row["error_code"])
+        resume = bool(passt and not neu_beginnen and _fortsetzbar(row["status"], row["error_code"])
                       and not (voll and row["phase"] in ("neu", "alt")))   # „vollständig“ ersetzt einen offenen Teil-Lauf
         # Aufsetzen nur auf einem fertigen Lauf derselben Datenbank; ist die höchste state_id kleiner, wurde sie ersetzt
         hoechste = None
@@ -1101,6 +1135,8 @@ def attribut_analyse(db_pfad, attr_pfad, *, budget_s=None, abbruch_event=None, m
             if phase == "publish":
                 _ersetze_datei(neu, attr_pfad)
                 speichern(status="complete", error_code=None)
+                if os.path.exists(_basis_pfad(attr_pfad)):
+                    os.remove(_basis_pfad(attr_pfad))
                 dauer = time.time() - state["started"]
                 _LOG.info("Attribut-Analyse fertig in %.1f s (%d Zuordnungen, Resume %d)",
                           dauer, c.execute("SELECT COUNT(*) FROM attr_groups").fetchone()[0], state["resume_count"])

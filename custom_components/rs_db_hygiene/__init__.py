@@ -10,6 +10,9 @@ wofür HA keinen eigenen Dienst je Entität bzw. Event-Typ hat. Dazu rs_db_hygie
 States einzelner Entitäten vor einem exakten Zeitpunkt (z. B. lokale Mitternacht) über HAs PurgeEntitiesTask. Die Arbeit läuft als Aufgabe in der Warteschlange
 des Recorders – wie HAs eigener Purge –, damit es keine Sperrkonflikte gibt und die Caches des Recorders stimmen.
 
+winkel_importieren übernimmt Stundenwerte von Winkeln (Windrichtung) samt Gewichtung. HAs WebSocket-Befehl recorder/import_statistics
+nimmt die Gewichtung nicht an, ohne sie wären die Tages- und Monatsmittel falsch.
+
 Schutz: Die Integration arbeitet nur mit SQLite oder MariaDB und nur bei Recorder-Schemas, die in kompatibilitaet.json freigegeben sind.
 Sie nutzt interne Schnittstellen des Recorders und muss nach HA-Updates geprüft werden.
 """
@@ -18,6 +21,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import partial
 import logging
 import time
 from typing import Any
@@ -25,10 +29,12 @@ from typing import Any
 import voluptuous as vol
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import SQLAlchemyError
 
-from homeassistant.components.recorder import statistics as rec_statistics
+from homeassistant.components.recorder import Recorder, statistics as rec_statistics
 from homeassistant.components.recorder.const import SupportedDialect
 from homeassistant.components.recorder.db_schema import SCHEMA_VERSION
+from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.tasks import RecorderTask
 from homeassistant.components.recorder.util import get_instance, session_scope
 
@@ -37,7 +43,7 @@ try:   # HAs eigene Purge-Aufgabe hinter recorder.purge_entities – nimmt einen
 except ImportError:   # Andere HA-Version: purge_states wird nicht angeboten, die App löscht States mit ganzen Tagen
     PurgeEntitiesTask = None
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, valid_entity_id
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers import issue_registry as ir
@@ -49,11 +55,12 @@ from homeassistant.loader import async_get_integration
 
 from . import kern, kompatibilitaet
 from .const import ALTE_TITEL, DOMAIN, KOPF_SCHEMA, KOPF_VERSION, NAME
-from .coordinator import DbhCoordinator, DbhDaten
+from .coordinator import ISSUE_SCHADEN, DbhCoordinator, DbhDaten
 
 _LOGGER = logging.getLogger(__name__)
 SERVICE = "purge"
 SERVICE_STATES = "purge_states"
+SERVICE_WINKEL = "winkel_importieren"
 PLATTFORMEN = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 SCHEMA_START = vol.Schema({vol.Optional("regel"): cv.string})
@@ -103,6 +110,20 @@ SCHEMA_STATES = vol.Schema({
     vol.Optional("erwarteter_server"): vol.Coerce(int),
     vol.Optional("erwarteter_host"): cv.string,
     vol.Optional("erwarteter_port"): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
+})
+_ZAHL = vol.Any(None, vol.Coerce(float))
+SCHEMA_WINKEL = vol.Schema({
+    vol.Required("statistic_id"): cv.string,
+    vol.Required("name"): vol.Any(None, cv.string),
+    vol.Required("unit_class"): vol.Any(None, cv.string),
+    vol.Required("unit_of_measurement"): vol.Any(None, cv.string),
+    vol.Required("stats"): vol.All([vol.Schema({
+        vol.Required("start"): cv.datetime,
+        vol.Required("mean"): vol.Coerce(float),
+        vol.Optional("min"): _ZAHL,
+        vol.Optional("max"): _ZAHL,
+        vol.Optional("mean_weight"): _ZAHL,
+    })], vol.Length(min=1)),
 })
 
 
@@ -187,6 +208,28 @@ class PurgeTask(RecorderTask):
         except Exception as e:  # noqa: BLE001 – Fehler an den Dienstaufruf zurückgeben
             _LOGGER.exception("Purge %s fehlgeschlagen", a["tabelle"])
             self.hass.loop.call_soon_threadsafe(_setze, self.future, None, e)
+
+
+@dataclass(slots=True)
+class GewichtTask(RecorderTask):
+    """Trägt die Gewichtung nach: HAs Import setzt sie nur bei neuen Stunden, beim Überschreiben bliebe die alte stehen."""
+
+    hass: HomeAssistant
+    statistic_id: str
+    gewichte: list[dict[str, float | None]]
+    future: asyncio.Future[None]
+
+    def run(self, instance: Recorder) -> None:
+        try:
+            with session_scope(session=instance.get_session()) as session:
+                session.execute(text("UPDATE statistics SET mean_weight = :gewicht WHERE start_ts = :start AND mean_weight IS NOT :gewicht "
+                                     "AND metadata_id = (SELECT id FROM statistics_meta WHERE statistic_id = :sid)"),
+                                [{**g, "sid": self.statistic_id} for g in self.gewichte])
+        except SQLAlchemyError as e:
+            _LOGGER.exception("Gewichtung für %s nicht geschrieben", self.statistic_id)
+            self.hass.loop.call_soon_threadsafe(_setze, self.future, None, e)
+        else:
+            self.hass.loop.call_soon_threadsafe(_setze, self.future, None, None)
 
 
 def _setze(future, ergebnis, fehler):
@@ -305,6 +348,29 @@ async def _purge_states(hass: HomeAssistant, call: ServiceCall) -> ServiceRespon
     return {"entitaeten": len(ids), "vor": vor.isoformat()} if call.return_response else None
 
 
+async def _winkel_importieren(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """Stundenwerte eines Winkels über HAs eigenen Import schreiben, danach die Gewichtung überschriebener Stunden."""
+    a = call.data
+    sid = a["statistic_id"]
+    instance = await _pruefe_recorder(hass)
+    vorhanden = await instance.async_add_executor_job(partial(rec_statistics.get_metadata, hass, statistic_ids={sid}))
+    if sid in vorhanden and vorhanden[sid][1]["mean_type"] is not StatisticMeanType.CIRCULAR:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="kein_winkel", translation_placeholders={"statistik": sid})
+    intern = valid_entity_id(sid)
+    importiere = rec_statistics.async_import_statistics if intern else rec_statistics.async_add_external_statistics
+    importiere(hass, {"statistic_id": sid, "source": "recorder" if intern else sid.partition(":")[0], "name": a["name"], "has_sum": False,
+                      "mean_type": StatisticMeanType.CIRCULAR, "unit_class": a["unit_class"], "unit_of_measurement": a["unit_of_measurement"]},
+               [dict(s) for s in a["stats"]])
+    future: asyncio.Future[None] = hass.loop.create_future()
+    instance.queue_task(GewichtTask(hass, sid, [{"start": s["start"].timestamp(), "gewicht": s.get("mean_weight")} for s in a["stats"]], future))
+    try:
+        await asyncio.wait_for(future, WARTEN_S)
+    except TimeoutError as e:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recorder_timeout",
+                                 translation_placeholders={"sekunden": str(WARTEN_S)}) from e
+    return {"stunden": len(a["stats"])} if call.return_response else None
+
+
 def _eintrag(hass: HomeAssistant) -> ConfigEntry[DbhDaten]:
     """Geladener Eintrag für die Aktionen der App-Brücke; sie brauchen seinen Coordinator."""
     eintraege = hass.config_entries.async_loaded_entries(DOMAIN)
@@ -362,7 +428,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def bericht(call: ServiceCall) -> ServiceResponse:
         return await _bericht(hass, call)
 
+    async def winkel(call: ServiceCall) -> ServiceResponse:
+        return await _winkel_importieren(hass, call)
+
     async_register_admin_service(hass, DOMAIN, SERVICE, purge, schema=SCHEMA, supports_response=SupportsResponse.ONLY)
+    async_register_admin_service(hass, DOMAIN, SERVICE_WINKEL, winkel, schema=SCHEMA_WINKEL, supports_response=SupportsResponse.OPTIONAL)
     if PurgeEntitiesTask is not None:
         async def purge_states(call: ServiceCall) -> ServiceResponse:
             return await _purge_states(hass, call)
@@ -409,4 +479,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry[DbhDaten]) 
     # die neuen Verbindungsdaten, Plattformen gab es aber noch nicht. Schlägt das Entladen fehl, bleibt alles stehen.
     if entry.runtime_data.coordinator is None:
         return True
-    return await hass.config_entries.async_unload_platforms(entry, PLATTFORMEN)
+    entladen = await hass.config_entries.async_unload_platforms(entry, PLATTFORMEN)
+    if entladen:
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_SCHADEN)
+    return entladen

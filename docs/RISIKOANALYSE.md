@@ -1,4 +1,4 @@
-# Risikoanalyse RS DB Hygiene Manager 0.5.6
+# Risikoanalyse DB Hygiene MariaDB Edition 0.5.6
 
 Stand: 25.10.2026 · Gegenstand: App (Add-on) `rs_db_hygiene` und Integration `custom_components/rs_db_hygiene`, jeweils Version 0.5.6.
 
