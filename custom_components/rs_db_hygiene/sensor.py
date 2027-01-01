@@ -1,4 +1,4 @@
-"""Status-Sensoren der App RS DB Hygiene Manager."""
+"""Status-Sensoren der App DB Hygiene MariaDB Edition."""
 from __future__ import annotations
 
 import time

@@ -1,4 +1,4 @@
-"""Schnittstelle für die Integration RS DB Hygiene – Steuerung und Status aus HA heraus.
+"""Schnittstelle für die Integration DB Hygiene MariaDB Edition – Steuerung und Status aus HA heraus.
 
 - Zugang: nur mit Schlüssel (Kopf X-DBH-Schluessel); der Schlüssel liegt zufällig erzeugt unter /data/schluessel.txt und
   wird der Integration per Supervisor-Discovery übergeben (Dienst rs_db_hygiene, mit Host und Port).
@@ -17,7 +17,7 @@ _LOG = logging.getLogger("automatik")
 KOPF = "X-DBH-Schluessel"
 PORT = 8099
 # Ort des Schalters nennen; ein Neustart der App ist nicht nötig (Optionen werden je Abfrage gelesen)
-AUTOMATIK_AUS = ("Automatik aus: „Automatik freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); "
+AUTOMATIK_AUS = ("Automatik aus: „Automatik freigegeben“ einschalten (Einstellungen → Apps → DB Hygiene MariaDB Edition → Konfiguration); "
                  "wirkt nach dem Speichern sofort, ohne Neustart der App.")
 
 

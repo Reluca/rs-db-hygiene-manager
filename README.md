@@ -1,22 +1,22 @@
-# RS DB Hygiene Manager
+# DB Hygiene MariaDB Edition
 
-[![Marketplace](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Raketenschnecke&repository=rs-db-hygiene-manager&category=integration)
-[![Release](https://img.shields.io/github/v/release/Raketenschnecke/rs-db-hygiene-manager)](https://github.com/Raketenschnecke/rs-db-hygiene-manager/releases/latest)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-%E2%89%A5%202026.10.0-18BCF2.svg)](https://www.home-assistant.io/)
-[![Validate](https://img.shields.io/github/actions/workflow/status/Raketenschnecke/rs-db-hygiene-manager/validate.yml?branch=main&label=validate)](https://github.com/Raketenschnecke/rs-db-hygiene-manager/actions/workflows/validate.yml)
-[![hassfest](https://img.shields.io/github/actions/workflow/status/Raketenschnecke/rs-db-hygiene-manager/hassfest.yml?branch=main&label=hassfest)](https://github.com/Raketenschnecke/rs-db-hygiene-manager/actions/workflows/hassfest.yml)
-[![License](https://img.shields.io/github/license/Raketenschnecke/rs-db-hygiene-manager)](LICENSE)
+[![Validate](https://img.shields.io/github/actions/workflow/status/Reluca/rs-db-hygiene-manager/validate.yml?branch=mariadb-hybrid-adapter&label=validate)](https://github.com/Reluca/rs-db-hygiene-manager/actions/workflows/validate.yml)
+[![hassfest](https://img.shields.io/github/actions/workflow/status/Reluca/rs-db-hygiene-manager/hassfest.yml?branch=mariadb-hybrid-adapter&label=hassfest)](https://github.com/Reluca/rs-db-hygiene-manager/actions/workflows/hassfest.yml)
+[![License](https://img.shields.io/github/license/Reluca/rs-db-hygiene-manager)](LICENSE)
 
 Retention times per entity for the Home Assistant recorder database.
 
-> **Fork with MariaDB support for large databases.** Install the app from `https://github.com/Reluca/rs-db-hygiene-manager#mariadb-hybrid-adapter`. Changes are listed in [`rs_db_hygiene/CHANGELOG.md`](rs_db_hygiene/CHANGELOG.md). Original project: [Raketenschnecke/rs-db-hygiene-manager](https://github.com/Raketenschnecke/rs-db-hygiene-manager) (MIT).
+> **DB Hygiene MariaDB Edition** is an independent edition with MariaDB support for large databases, with its own version numbers starting at 1.0.0. It builds on [RS DB Hygiene Manager](https://github.com/Raketenschnecke/rs-db-hygiene-manager) by Andreas Felsch (MIT) and on the MariaDB work of [seebaer1976](https://github.com/seebaer1976/rs-db-hygiene-manager). Please report problems [here](https://github.com/Reluca/rs-db-hygiene-manager/issues), not to the original project.
+>
+> It uses the same technical IDs (`rs_db_hygiene`) as the original, so rules, settings and entity IDs stay. **The original and this edition cannot be installed side by side.** Version numbers 0.x in this documentation and the screenshots refer to the original project.
 
-<a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-introduction.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-introduction.png" alt="Comparison: Home Assistant alone deletes the details of all entities after 10 days and keeps long-term statistics forever; with RS DB Hygiene Manager every entity can have its own retention times" width="100%"></a>
+<a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-introduction.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/00-introduction.png" alt="Comparison: Home Assistant alone deletes the details of all entities after 10 days and keeps long-term statistics forever; with DB Hygiene MariaDB Edition every entity can have its own retention times" width="100%"></a>
 
 The repository consists of two parts that share one version number:
 
 - **App** `rs_db_hygiene/`: web interface (Ingress) with analysis, rules, dry run and deletion run. From 0.7.5 it also restores long-term data from a backup or moves it to a new sensor.
-- **Integration** `custom_components/rs_db_hygiene/`: device “RS DB Hygiene” with sensors, buttons and services. It deletes statistics and events through the recorder queue.
+- **Integration** `custom_components/rs_db_hygiene/`: device “DB Hygiene MariaDB Edition” with sensors, buttons and services. It deletes statistics and events through the recorder queue.
 
 > **Important – two installations needed:** the **Marketplace** (Settings → Marketplace, built into Home Assistant since 2026.11; formerly HACS) can only install the **integration**. The **app** (the actual web interface and analysis) is not available through the Marketplace; it is installed separately through the Home Assistant **App Store** (add-on store) by adding this repository there. The integration alone does nothing useful: it needs the running app. See [Installation](#installation).
 
@@ -43,7 +43,7 @@ Click an image to open it in full size. The version shown is noted under each im
   </tr>
   <tr>
     <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/05-forecast-per-rule.png" alt="Forecast per rule"></a><br><sub>Forecast per rule: effect, savings and current rows (0.7.1)</sub></td>
-    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast-active.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast-active.png" alt="Growth forecast of the database (2 years) with the previous size and the forecasts with and without rules, with the start of the Hygiene Manager highlighted"></a><br><sub>Growth forecast (2 years, 0.7.1). The highlighted area marks the RS DB Hygiene Manager in action since its first deletion run on 10 Oct 2026: the database dropped from about 22 GB to 4 GB</sub></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast-active.png"><img src="https://raw.githubusercontent.com/Raketenschnecke/rs-db-hygiene-manager/main/docs/screenshots/06-growth-forecast-active.png" alt="Growth forecast of the database (2 years) with the previous size and the forecasts with and without rules, with the start of the Hygiene Manager highlighted"></a><br><sub>Growth forecast (2 years, 0.7.1). The highlighted area marks the DB Hygiene MariaDB Edition in action since its first deletion run on 10 Oct 2026: the database dropped from about 22 GB to 4 GB</sub></td>
   </tr>
 </table>
 
@@ -51,7 +51,7 @@ Click an image to open it in full size. The version shown is noted under each im
 
 **`rs-aura`** (from 0.7.4), a calm soft UI in shades of grey with a single accent colour, inspired by [Aura domu](https://github.com/krystianokris/aura-domu) (MIT). The previous look is called `rs-classic` and remains the default.
 
-To switch, open Settings → Apps → RS DB Hygiene Manager → Configuration, set the option `design` to `rs-aura` and restart the app. Light or dark follows the system setting of your device in both themes.
+To switch, open Settings → Apps → DB Hygiene MariaDB Edition → Configuration, set the option `design` to `rs-aura` and restart the app. Light or dark follows the system setting of your device in both themes.
 
 <table>
   <tr>
@@ -96,20 +96,20 @@ Both parts are installed in different places. Install the app first, then the in
 
 | Part | Installed via | Purpose |
 |---|---|---|
-| **App** “RS DB Hygiene Manager” | Home Assistant **App Store** (add the repository URL below) – **not** the Marketplace | Web interface, analysis, rules, deletion run |
-| **Integration** “RS DB Hygiene” | **Marketplace** (formerly HACS) | Device with sensors, buttons and services for automations |
+| **App** “DB Hygiene MariaDB Edition” | Home Assistant **App Store** (add the repository URL below) – **not** the Marketplace | Web interface, analysis, rules, deletion run |
+| **Integration** “DB Hygiene MariaDB Edition” | **Marketplace** (formerly HACS) | Device with sensors, buttons and services for automations |
 
-1. **App (via the App Store, not the Marketplace):** Settings → Apps → App Store → ⋮ → Repositories → add `https://github.com/Reluca/rs-db-hygiene-manager#mariadb-hybrid-adapter`. Then install and start the app “RS DB Hygiene Manager”.
+1. **App (via the App Store, not the Marketplace):** Settings → Apps → App Store → ⋮ → Repositories → add `https://github.com/Reluca/rs-db-hygiene-manager#mariadb-hybrid-adapter`. Then install and start the app “DB Hygiene MariaDB Edition”.
 
    Or use this button:
 
    [![Add the app repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FReluca%2Frs-db-hygiene-manager%23mariadb-hybrid-adapter)
 
-2. **Integration (via the Marketplace):** open Settings → Marketplace, search for “RS DB Hygiene Manager” and download it. The Marketplace installs only the integration, not the app. Restart Home Assistant after the download. As soon as the app is running, it announces itself via discovery; confirm the integration under Settings → Devices & services. On Home Assistant 2026.10 (before the Marketplace) the same works through HACS.
+2. **Integration (via the Marketplace):** open Settings → Marketplace → ⋮ → Custom repositories, add `https://github.com/Reluca/rs-db-hygiene-manager` with type “Integration”, then download “DB Hygiene MariaDB Edition”. Do not pick the search result “RS DB Hygiene Manager”: that is the original project. The Marketplace installs only the integration, not the app. Restart Home Assistant after the download. As soon as the app is running, it announces itself via discovery; confirm the integration under Settings → Devices & services. On Home Assistant 2026.10 (before the Marketplace) the same works through HACS.
 
    Or use this button:
 
-   [![Open the repository in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Raketenschnecke&repository=rs-db-hygiene-manager&category=integration)
+   [![Open the repository in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Reluca&repository=rs-db-hygiene-manager&category=integration)
 
 
 ## Quick start
@@ -118,13 +118,13 @@ Both parts are installed in different places. Install the app first, then the in
 Let the Hygiene Manager analyse the Home Assistant database → review the results in the tabs “Entitäten” (entities) and “Events” and derive deletion rules (or adopt suggestions from the tab “Empfehlungen”, recommendations) → assess the forecast deletion results in the tab “Prognose” (forecast, sub-tab “Tabelle”) → start the manual deletion run in the tab “Löschen” (delete) → done.
 
 **Automatic mode:**
-Create an automation in HA that starts a deletion run through the RS DB Hygiene integration (action `rs_db_hygiene.loeschlauf_starten`) → done.
+Create an automation in HA that starts a deletion run through the DB Hygiene MariaDB Edition integration (action `rs_db_hygiene.loeschlauf_starten`) → done.
 
 Data is only deleted if “Deletion enabled” (the main switch; German: „Löschen freigegeben“) is switched on in the app configuration; for control by an automation, “Automation enabled” („Automatik freigegeben“) must be switched on as well.
 
 ## Recorder database setup (SQLite and MariaDB)
 
-Open **Settings → Apps → RS DB Hygiene Manager → Configuration**. The `db_typ` option defaults to `auto`: the app reads `recorder.db_url` from `/homeassistant/configuration.yaml` (including Recorder settings in Home Assistant packages) and supports `!include` and `!secret` values. When MariaDB is detected, the app shows the detected non-secret connection target as a setup suggestion; all values remain manually overridable in the app configuration. Include directories are read like Home Assistant reads them (files of the wrong type are skipped). If the configuration cannot be read, a secret cannot be resolved, or multiple Recorder URLs conflict, the app displays a manual-setup warning; it uses the default SQLite file only if the Recorder wrote to it within the last 24 hours, and otherwise reports the problem. The normal SQLite database path and all existing SQLite defaults remain unchanged.
+Open **Settings → Apps → DB Hygiene MariaDB Edition → Configuration**. The `db_typ` option defaults to `auto`: the app reads `recorder.db_url` from `/homeassistant/configuration.yaml` (including Recorder settings in Home Assistant packages) and supports `!include` and `!secret` values. When MariaDB is detected, the app shows the detected non-secret connection target as a setup suggestion; all values remain manually overridable in the app configuration. Include directories are read like Home Assistant reads them (files of the wrong type are skipped). If the configuration cannot be read, a secret cannot be resolved, or multiple Recorder URLs conflict, the app displays a manual-setup warning; it uses the default SQLite file only if the Recorder wrote to it within the last 24 hours, and otherwise reports the problem. The normal SQLite database path and all existing SQLite defaults remain unchanged.
 
 Choose `sqlite` or `mariadb` in `db_typ` to override detection. Non-empty `db_host`, `db_port`, `db_name`, `db_benutzer`, `db_passwort`, `db_socket`, `db_tls` and `db_tls_ca` values override detected connection values; `db_port` defaults to 3306. Use `db_analyse_benutzer` and `db_analyse_passwort` for a separate analysis account. Leave fields blank to use the detected Recorder setting. The `db_pfad` option remains the SQLite path override.
 
@@ -170,11 +170,11 @@ recorder:
 - **`auto_repack: false`** switches off HA's own repack on the 2nd Sunday of the month (it only runs together with `auto_purge` anyway). The repack is done by the “Repack” automation (example: weekly, optionally monthly).
 - Important: only switch off `auto_repack` once the “Repack” automation is in place, otherwise the file never shrinks after deletion runs. After the change, check the configuration and restart HA.
 
-**Entity IDs:** from integration 0.7.1 every entity of the integration gets a fixed ID `<domain>.rs_db_hygiene_<key>`, independent of the system language and the device name; the examples in this README and in `docs/` use these IDs: `sensor.rs_db_hygiene_status`, `sensor.rs_db_hygiene_geplante_zeilen`, `sensor.rs_db_hygiene_fortschritt`, `sensor.rs_db_hygiene_letzter_lauf`, `sensor.rs_db_hygiene_letzter_lauf_geloescht`, `sensor.rs_db_hygiene_db_groesse`, `sensor.rs_db_hygiene_repack_potenzial` (from 0.7.3), `sensor.rs_db_hygiene_prognose`, `sensor.rs_db_hygiene_analyse_stand`, `sensor.rs_db_hygiene_letzte_attribut_analyse`, `sensor.rs_db_hygiene_version_integration`, `sensor.rs_db_hygiene_tote_muster`, `sensor.rs_db_hygiene_regelcheck_rot`, `sensor.rs_db_hygiene_neu_ohne_regel`, `sensor.rs_db_hygiene_ampel`, `binary_sensor.rs_db_hygiene_laeuft`, `button.rs_db_hygiene_loeschlauf_starten`, `button.rs_db_hygiene_analyse_starten`, `button.rs_db_hygiene_attribut_analyse_starten`, `button.rs_db_hygiene_abbrechen`. Existing entities keep their IDs. If the integration was set up earlier, your IDs can differ (e.g. `sensor.rs_db_hygiene_manager_status` or names in English such as `sensor.rs_db_hygiene_manager_planned_rows`); look them up under Settings → Devices & services → Devices → RS DB Hygiene Manager and adapt the examples.
+**Entity IDs:** from integration 0.7.1 every entity of the integration gets a fixed ID `<domain>.rs_db_hygiene_<key>`, independent of the system language and the device name; the examples in this README and in `docs/` use these IDs: `sensor.rs_db_hygiene_status`, `sensor.rs_db_hygiene_geplante_zeilen`, `sensor.rs_db_hygiene_fortschritt`, `sensor.rs_db_hygiene_letzter_lauf`, `sensor.rs_db_hygiene_letzter_lauf_geloescht`, `sensor.rs_db_hygiene_db_groesse`, `sensor.rs_db_hygiene_repack_potenzial` (from 0.7.3), `sensor.rs_db_hygiene_prognose`, `sensor.rs_db_hygiene_analyse_stand`, `sensor.rs_db_hygiene_letzte_attribut_analyse`, `sensor.rs_db_hygiene_version_integration`, `sensor.rs_db_hygiene_tote_muster`, `sensor.rs_db_hygiene_regelcheck_rot`, `sensor.rs_db_hygiene_neu_ohne_regel`, `sensor.rs_db_hygiene_ampel`, `binary_sensor.rs_db_hygiene_laeuft`, `button.rs_db_hygiene_loeschlauf_starten`, `button.rs_db_hygiene_analyse_starten`, `button.rs_db_hygiene_attribut_analyse_starten`, `button.rs_db_hygiene_abbrechen`. Existing entities keep their IDs. If the integration was set up earlier, your IDs can differ (e.g. `sensor.rs_db_hygiene_manager_status` or names in English such as `sensor.rs_db_hygiene_manager_planned_rows`); look them up under Settings → Devices & services → Devices → DB Hygiene MariaDB Edition and adapt the examples.
 
 ### 2. Automation “Deletion run”
 
-Starts a deletion run in the RS DB Hygiene Manager every night at 00:30 (and thus merely automates “pressing the delete button” by hand). The app analyses the database right before deleting; if the nightly analysis (23:55) is still running, the automation waits for it.
+Starts a deletion run in the DB Hygiene MariaDB Edition every night at 00:30 (and thus merely automates “pressing the delete button” by hand). The app analyses the database right before deleting; if the nightly analysis (23:55) is still running, the automation waits for it.
 
 Example YAML: [`docs/example_automation_deletion_run.yaml`](docs/example_automation_deletion_run.yaml) – paste it under Settings → Automations & scenes → new automation → Edit in YAML (comments in English and German).
 
@@ -259,8 +259,8 @@ The integration provides these actions. All of them require an administrator; au
 >
 > Long-term statistics are not affected; Home Assistant never deletes them on its own.
 
-1. **Integration:** Settings → Devices & services → RS DB Hygiene Manager → three-dot menu → Delete. This removes the entities; the actions `rs_db_hygiene.*` disappear after the next restart of Home Assistant. Then uninstall it in the Marketplace if you no longer want the files.
-2. **App:** stop it in Settings → Apps → RS DB Hygiene Manager, then uninstall it. The app keeps its own data (for example your rules in `regeln.json`) in its data folder; Home Assistant removes that folder when you uninstall the app, so export or note down your rules first if you want to keep them.
+1. **Integration:** Settings → Devices & services → DB Hygiene MariaDB Edition → three-dot menu → Delete. This removes the entities; the actions `rs_db_hygiene.*` disappear after the next restart of Home Assistant. Then uninstall it in the Marketplace if you no longer want the files.
+2. **App:** stop it in Settings → Apps → DB Hygiene MariaDB Edition, then uninstall it. The app keeps its own data (for example your rules in `regeln.json`) in its data folder; Home Assistant removes that folder when you uninstall the app, so export or note down your rules first if you want to keep them.
 3. **Optional:** delete the file `rs_db_hygiene_kompatibilitaet.json` in the Home Assistant configuration folder if you created it.
 
 Rows already deleted from the recorder database cannot be restored by removing the app or the integration. Restore them from a backup if needed; long-term statistics of single entities can be restored in the app, see [Restore and move long-term data](#restore-and-move-long-term-data).
@@ -280,9 +280,9 @@ Whether a small device is up to the job is your decision. Points to consider:
 - A repack (`recorder.purge` with `repack: true`) needs free disk space of about the size of the database.
 - With a large database, start with smaller limits per run (`loeschen_max_zeilen`, `loeschen_max_zeilen_b`, `loeschen_max_zeilen_attr`) and schedule runs at night.
 
-## Forks and derived projects
+## Origin and support
 
-This project is released under the MIT license, so forks are permitted. Derived projects are independent, though: I neither review, test nor support them. I handle support, bug reports and feature requests only for the versions of RS DB Hygiene Manager published in this repository. If you have a problem with a fork, please contact its maintainer.
+This edition is based on [RS DB Hygiene Manager](https://github.com/Raketenschnecke/rs-db-hygiene-manager) by Andreas Felsch, released under the MIT license. The original author does not review, test or support this edition. Report problems in the [issue tracker of this repository](https://github.com/Reluca/rs-db-hygiene-manager/issues).
 
 ## Security and permissions
 

@@ -1,4 +1,4 @@
-# RS DB Hygiene Manager
+# DB Hygiene MariaDB Edition
 
 Retention times per entity and per event type for the Home Assistant recorder database (SQLite or MariaDB).
 The app analyses the database, lets you define rules, shows a forecast of what the rules would delete and runs the deletion.
@@ -10,7 +10,7 @@ This is a fork with MariaDB support for large databases; the original project is
 ## Before you start
 
 - Recorder with **SQLite** or **MariaDB** (MySQL and PostgreSQL are not supported). See [MariaDB](#mariadb).
-- Install the **integration** “RS DB Hygiene” as well (Settings → Marketplace). The app alone can only delete states.
+- Install the **integration** “DB Hygiene MariaDB Edition” as well (Settings → Marketplace). The app alone can only delete states.
   Statistics, events and deletion runs from automations need the integration. After the app has started, the integration
   announces itself under Settings → Devices & services; confirm it there.
 - Make a backup first. Deleted rows cannot be restored without one.
@@ -144,4 +144,4 @@ so export your rules first if you want to keep them. Remove the integration unde
 
 ## Support
 
-This fork: see the [repository](https://github.com/Reluca/rs-db-hygiene-manager/tree/mariadb-hybrid-adapter); it has no issue tracker of its own. The original project takes bug reports only for its own versions.
+Report problems with this edition in the [issue tracker of this repository](https://github.com/Reluca/rs-db-hygiene-manager/issues). The original project takes bug reports only for its own versions.

@@ -38,7 +38,7 @@ class RsDbHygieneFlow(ConfigFlow, domain=DOMAIN):
         try:
             self._discovery = {"host": str(cfg["host"]), "port": int(cfg["port"]), "schluessel": str(cfg["schluessel"])}
         except (KeyError, TypeError, ValueError):
-            _LOGGER.warning("RS DB Hygiene: Discovery-Daten der App unvollständig oder ungültig – ignoriert")
+            _LOGGER.warning("DB Hygiene MariaDB Edition: Discovery-Daten der App unvollständig oder ungültig – ignoriert")
             return self.async_abort(reason="discovery_ungueltig")
         await self.async_set_unique_id(DOMAIN)
         # Auch Einträge ohne unique_id (per UI angelegt, bevor sie eine bekamen) aktualisieren

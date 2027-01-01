@@ -1,6 +1,6 @@
 {
   "domain": "rs_db_hygiene",
-  "name": "RS DB Hygiene Manager",
+  "name": "DB Hygiene MariaDB Edition",
   "codeowners": ["@Raketenschnecke"],
   "config_flow": true,
   "dependencies": [
@@ -11,5 +11,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/Reluca/rs-db-hygiene-manager/issues",
   "requirements": [],
-  "version": "0.7.6b5"
+  "version": "1.0.0"
 }

@@ -1,7 +1,7 @@
 """Abbildung des App-Status auf die Entitäten (ohne Abhängigkeit von Home Assistant, damit testbar)."""
 from datetime import UTC, datetime
 
-SCHALTER_ORT = "Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration"
+SCHALTER_ORT = "Einstellungen → Apps → DB Hygiene MariaDB Edition → Konfiguration"
 ZUSTAENDE = ["bereit", "nichts_zu_tun", "gesperrt", "analyse", "attribut_analyse", "loeschlauf", "fehler", "nicht_erreichbar"]
 AMPEL = ["gruen", "gelb", "rot"]
 

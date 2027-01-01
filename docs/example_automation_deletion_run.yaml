@@ -1,4 +1,4 @@
-# RS DB Hygiene Manager – example automation "Deletion run" / Beispiel-Automation „Löschlauf“
+# DB Hygiene MariaDB Edition – example automation "Deletion run" / Beispiel-Automation „Löschlauf“
 #
 # EN: Starts the deletion run of the app every night shortly after midnight. The app analyses the database right before
 #     deleting, so no separate analysis is needed. Paste into Settings → Automations & scenes → new automation → Edit in YAML,
@@ -8,16 +8,16 @@
 #     Automation → In YAML bearbeiten, oder in automations.yaml.
 #
 # Requirements / Voraussetzungen
-#   EN: App and integration RS DB Hygiene Manager 0.7.1 or newer. App options "Deletion enabled" and "Automation enabled" on.
-#   DE: App und Integration RS DB Hygiene Manager ab 0.7.1. App-Optionen „Löschen freigegeben“ und „Automatik freigegeben“ an.
+#   EN: App and integration DB Hygiene MariaDB Edition 0.7.1 or newer. App options "Deletion enabled" and "Automation enabled" on.
+#   DE: App und Integration DB Hygiene MariaDB Edition ab 0.7.1. App-Optionen „Löschen freigegeben“ und „Automatik freigegeben“ an.
 #
 # Entity IDs / Entity-IDs
 #   EN: From integration 0.7.1 the IDs are fixed: sensor.rs_db_hygiene_<key>, as used here. If the integration was set up
 #       earlier, your IDs may differ (e.g. sensor.rs_db_hygiene_manager_status). Check Settings → Devices & services →
-#       Devices → RS DB Hygiene Manager and replace sensor.rs_db_hygiene_status below.
+#       Devices → DB Hygiene MariaDB Edition and replace sensor.rs_db_hygiene_status below.
 #   DE: Ab Integration 0.7.1 sind die IDs fest: sensor.rs_db_hygiene_<schlüssel>, wie hier verwendet. Wurde die Integration
 #       früher eingerichtet, können sie abweichen (z. B. sensor.rs_db_hygiene_manager_status). Nachsehen unter Einstellungen →
-#       Geräte & Dienste → Geräte → RS DB Hygiene Manager und unten sensor.rs_db_hygiene_status ersetzen.
+#       Geräte & Dienste → Geräte → DB Hygiene MariaDB Edition und unten sensor.rs_db_hygiene_status ersetzen.
 #
 # Timing / Zeitplan
 #   EN: The app's nightly analysis runs at 23:55, this automation at 00:30. A deletion run can take a few hours on large
@@ -31,8 +31,8 @@
 #       nicht_erreichbar (not reachable). The UI shows them translated.
 #   DE: In Templates und Bedingungen gelten die internen, sprachunabhängigen Werte (bereit, nichts_zu_tun, gesperrt, analyse,
 #       attribut_analyse, loeschlauf, fehler, nicht_erreichbar). Die Oberfläche zeigt sie übersetzt.
-alias: RS DB Hygiene – Deletion run
-description: Nightly deletion run of the RS DB Hygiene Manager (00:30) / Nächtlicher Löschlauf des RS DB Hygiene Managers (00:30)
+alias: DB Hygiene MariaDB Edition – Deletion run
+description: Nightly deletion run of the DB Hygiene MariaDB Edition (00:30) / Nächtlicher Löschlauf der DB Hygiene MariaDB Edition (00:30)
 mode: single
 max_exceeded: silent
 
@@ -80,7 +80,7 @@ actions:
       - action: persistent_notification.create
         data:
           notification_id: rs_db_hygiene_deletion_run
-          title: "{{ 'RS DB Hygiene – Löschlauf' if sprache == 'de' else 'RS DB Hygiene – Deletion run' }}"
+          title: "{{ 'DB Hygiene MariaDB Edition – Löschlauf' if sprache == 'de' else 'DB Hygiene MariaDB Edition – Deletion run' }}"
           message: >-
             {% if wait.trigger %}
             {%- set d = wait.trigger.event.data -%}
@@ -99,7 +99,7 @@ actions:
       - action: persistent_notification.create
         data:
           notification_id: rs_db_hygiene_deletion_run
-          title: "{{ 'RS DB Hygiene – Löschlauf' if sprache == 'de' else 'RS DB Hygiene – Deletion run' }}"
+          title: "{{ 'DB Hygiene MariaDB Edition – Löschlauf' if sprache == 'de' else 'DB Hygiene MariaDB Edition – Deletion run' }}"
           message: >-
             {{ 'Kein Löschlauf, Status' if sprache == 'de' else 'No deletion run, state' }}: {{ states('sensor.rs_db_hygiene_status') }}.
             {{ state_attr('sensor.rs_db_hygiene_status', 'sperren') | join(' ') if state_attr('sensor.rs_db_hygiene_status', 'sperren') }}

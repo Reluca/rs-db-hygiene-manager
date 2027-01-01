@@ -2,12 +2,12 @@
   "config": {
     "step": {
       "user": {
-        "title": "RS DB Hygiene Manager",
-        "description": "Provides the action rs_db_hygiene.purge for the app RS DB Hygiene Manager (deleting 5-minute statistics, long-term statistics and events). No settings required."
+        "title": "DB Hygiene MariaDB Edition",
+        "description": "Provides the action rs_db_hygiene.purge for the app DB Hygiene MariaDB Edition (deleting 5-minute statistics, long-term statistics and events). No settings required."
       },
       "hassio_confirm": {
-        "title": "RS DB Hygiene Manager",
-        "description": "The app RS DB Hygiene Manager was discovered. Set it up so that status entities, buttons and the action rs_db_hygiene.loeschlauf_starten become available for automations?"
+        "title": "DB Hygiene MariaDB Edition",
+        "description": "The app DB Hygiene MariaDB Edition was discovered. Set it up so that status entities, buttons and the action rs_db_hygiene.loeschlauf_starten become available for automations?"
       }
     },
     "error": {
@@ -22,7 +22,7 @@
   },
   "services": {
     "purge": {
-      "name": "Delete recorder data (RS DB Hygiene Manager)",
+      "name": "Delete recorder data (DB Hygiene MariaDB Edition)",
       "description": "Deletes rows of the 5-minute statistics, the long-term statistics or events older than keep_days or before vor_ts – only for the given statistic_ids or event types. Called by the app.",
       "fields": {
         "tabelle": {
@@ -60,7 +60,7 @@
       }
     },
     "purge_states": {
-      "name": "Delete states up to a point in time (RS DB Hygiene Manager)",
+      "name": "Delete states up to a point in time (DB Hygiene MariaDB Edition)",
       "description": "Deletes the states of the given entities before an exact point in time – like recorder.purge_entities, but without rounding to whole days from now. Called by the app.",
       "fields": {
         "entity_id": {
@@ -74,7 +74,7 @@
       }
     },
     "loeschlauf_starten": {
-      "name": "Start deletion run (RS DB Hygiene Manager)",
+      "name": "Start deletion run (DB Hygiene MariaDB Edition)",
       "description": "Starts a deletion run in the app with all active rules or one rule. Requires “Deletion enabled” and “Automation enabled” in the app; limits and locks apply as in the Delete tab.",
       "fields": {
         "regel": {
@@ -84,15 +84,15 @@
       }
     },
     "analyse_starten": {
-      "name": "Start analysis (RS DB Hygiene Manager)",
+      "name": "Start analysis (DB Hygiene MariaDB Edition)",
       "description": "Starts the read-only analysis in the app."
     },
     "attribut_analyse_starten": {
-      "name": "Start attribute analysis (RS DB Hygiene Manager)",
+      "name": "Start attribute analysis (DB Hygiene MariaDB Edition)",
       "description": "Starts the read-only attribute analysis in the app (≈ 5–10 min)."
     },
     "bericht_erstellen": {
-      "name": "Create status report (RS DB Hygiene Manager)",
+      "name": "Create status report (DB Hygiene MariaDB Edition)",
       "description": "Fetches the status report from the app and returns it as response data, including the finished mail (mail.betreff, mail.text, mail.html).",
       "fields": {
         "zeitraum_tage": {
@@ -203,16 +203,16 @@
   },
   "issues": {
     "schema_nicht_freigegeben": {
-      "title": "RS DB Hygiene Manager: deletion paused",
-      "description": "Home Assistant has changed the structure of the database. This version of the integration is not yet released for it. Please update the integration in the Marketplace as soon as an update appears, and restart Home Assistant.\n\nUntil then the RS DB Hygiene Manager deletes nothing; analyses keep running and your data stays unchanged.\n\nDetails: database schema {schema}, released {freigegeben}."
+      "title": "DB Hygiene MariaDB Edition: deletion paused",
+      "description": "Home Assistant has changed the structure of the database. This version of the integration is not yet released for it. Please update the integration in the Marketplace as soon as an update appears, and restart Home Assistant.\n\nUntil then the DB Hygiene MariaDB Edition deletes nothing; analyses keep running and your data stays unchanged.\n\nDetails: database schema {schema}, released {freigegeben}."
     },
     "schema_ha_zu_alt": {
-      "title": "RS DB Hygiene Manager: deletion paused",
-      "description": "This version of the integration needs a newer Home Assistant (at least {mindest}). Please update Home Assistant.\n\nUntil then the RS DB Hygiene Manager deletes nothing; analyses keep running and your data stays unchanged.\n\nDetails: database schema {schema}, released {freigegeben}."
+      "title": "DB Hygiene MariaDB Edition: deletion paused",
+      "description": "This version of the integration needs a newer Home Assistant (at least {mindest}). Please update Home Assistant.\n\nUntil then the DB Hygiene MariaDB Edition deletes nothing; analyses keep running and your data stays unchanged.\n\nDetails: database schema {schema}, released {freigegeben}."
     },
     "schema_datei_ungueltig": {
-      "title": "RS DB Hygiene Manager: deletion paused",
-      "description": "The release file is invalid ({fehler}). If you use your own file /homeassistant/rs_db_hygiene_kompatibilitaet.json, correct or remove it.\n\nUntil then the RS DB Hygiene Manager deletes nothing; analyses keep running and your data stays unchanged.\n\nDetails: database schema {schema}, released {freigegeben}."
+      "title": "DB Hygiene MariaDB Edition: deletion paused",
+      "description": "The release file is invalid ({fehler}). If you use your own file /homeassistant/rs_db_hygiene_kompatibilitaet.json, correct or remove it.\n\nUntil then the DB Hygiene MariaDB Edition deletes nothing; analyses keep running and your data stays unchanged.\n\nDetails: database schema {schema}, released {freigegeben}."
     }
   },
   "selector": {
@@ -231,46 +231,46 @@
   },
   "exceptions": {
     "nur_sqlite": {
-      "message": "RS DB Hygiene Manager: supported Recorder backends are SQLite and MariaDB (found: {dialekt})."
+      "message": "DB Hygiene MariaDB Edition: supported Recorder backends are SQLite and MariaDB (found: {dialekt})."
     },
     "schema_nicht_freigegeben": {
-      "message": "RS DB Hygiene Manager: recorder schema {schema} is not released (released: {freigegeben}). Deletion is paused until app and integration are updated."
+      "message": "DB Hygiene MariaDB Edition: recorder schema {schema} is not released (released: {freigegeben}). Deletion is paused until app and integration are updated."
     },
     "keep_days_fehlt": {
-      "message": "RS DB Hygiene Manager: keep_days or vor_ts is missing (or alle: true for long-term “none”)."
+      "message": "DB Hygiene MariaDB Edition: keep_days or vor_ts is missing (or alle: true for long-term “none”)."
     },
     "vor_ts_zukunft": {
-      "message": "RS DB Hygiene Manager: vor_ts is in the future."
+      "message": "DB Hygiene MariaDB Edition: vor_ts is in the future."
     },
     "alle_events": {
-      "message": "RS DB Hygiene Manager: alle: true is not allowed for events."
+      "message": "DB Hygiene MariaDB Edition: alle: true is not allowed for events."
     },
     "mit_meta": {
-      "message": "RS DB Hygiene Manager: mit_meta only together with alle: true for statistics."
+      "message": "DB Hygiene MariaDB Edition: mit_meta only together with alle: true for statistics."
     },
     "recorder_timeout": {
-      "message": "RS DB Hygiene Manager: no response from the recorder after {sekunden} s (the task may still be running)."
+      "message": "DB Hygiene MariaDB Edition: no response from the recorder after {sekunden} s (the task may still be running)."
     },
     "purge_states_leer": {
-      "message": "RS DB Hygiene Manager: purge_states without entities prevented."
+      "message": "DB Hygiene MariaDB Edition: purge_states without entities prevented."
     },
     "nicht_geladen": {
-      "message": "RS DB Hygiene Manager: the integration is not loaded. Check the integration in Settings → Devices & services."
+      "message": "DB Hygiene MariaDB Edition: the integration is not loaded. Check the integration in Settings → Devices & services."
     },
     "app_nicht_verbunden": {
-      "message": "RS DB Hygiene Manager: no connection data of the app yet. Start the app (version 0.4.0 or later) so that it reports itself to Home Assistant."
+      "message": "DB Hygiene MariaDB Edition: no connection data of the app yet. Start the app (version 0.4.0 or later) so that it reports itself to Home Assistant."
     },
     "app_nicht_erreichbar": {
-      "message": "RS DB Hygiene Manager: app not reachable ({fehler})."
+      "message": "DB Hygiene MariaDB Edition: app not reachable ({fehler})."
     },
     "app_meldet": {
-      "message": "RS DB Hygiene Manager: {text}"
+      "message": "DB Hygiene MariaDB Edition: {text}"
     },
     "bericht_nicht_erreichbar": {
-      "message": "RS DB Hygiene Manager: app not reachable or report not ready in time ({fehler})."
+      "message": "DB Hygiene MariaDB Edition: app not reachable or report not ready in time ({fehler})."
     },
     "bericht_fehlgeschlagen": {
-      "message": "RS DB Hygiene Manager: report failed – {fehler}"
+      "message": "DB Hygiene MariaDB Edition: report failed – {fehler}"
     }
   }
 }

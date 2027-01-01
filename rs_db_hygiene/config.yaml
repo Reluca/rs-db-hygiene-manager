@@ -1,10 +1,10 @@
-name: RS DB Hygiene Manager
-version: "0.7.6b5.3"
+name: DB Hygiene MariaDB Edition
+version: "1.0.0"
 slug: rs_db_hygiene
 # Die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
 description: >-
   Retention times per entity (short-term including attributes, long-term) and per event type for the recorder database.
-  Deletion runs manually or from HA (automation), each only with the main switch: short-term states via recorder.purge_entities, with the RS DB Hygiene integration also 5-minute statistics, long-term statistics and events.
+  Deletion runs manually or from HA (automation), each only with the main switch: short-term states via recorder.purge_entities, with the DB Hygiene MariaDB Edition integration also 5-minute statistics, long-term statistics and events.
 url: https://github.com/Reluca/rs-db-hygiene-manager/tree/mariadb-hybrid-adapter
 # 64-Bit-ARM (Raspberry Pi 4/5, Apple Silicon, Green/Yellow) und x86-64; 32 Bit unterstützt HA nicht mehr
 arch:

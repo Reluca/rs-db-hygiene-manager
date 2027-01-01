@@ -58,7 +58,7 @@ configuration:
     description: Upper limit for states rows per deletion run; the rest follows in the next run.
   loeschen_max_zeilen_b:
     name: Maximum rows deleted per run (statistics and events)
-    description: Separate upper limit for 5-minute statistics, long-term statistics and events (stage B, via the RS DB Hygiene integration). It applies in addition to the limit for states; stage B runs first.
+    description: Separate upper limit for 5-minute statistics, long-term statistics and events (stage B, via the DB Hygiene MariaDB Edition integration). It applies in addition to the limit for states; stage B runs first.
   loeschen_max_zeilen_attr:
     name: Maximum states detached per run (attributes)
     description: Separate upper limit for attribute rules (attributes shorter than the states). Counted are states whose reference to an attributes row is removed; only states whose attributes row becomes unused afterwards are detached. Attributes run after the states.
@@ -91,7 +91,7 @@ configuration:
     description: "A rule that keeps data for a shorter time than would apply without it, but whose removal would leave less than this many MB more in the database (steady state), is shown in grey by the rule check as “shorter, but little volume”. Without it, data is only kept longer; nothing is lost. Allowed are 0 to 100000, default 20; 0 turns the hint off."
   automatik_freigegeben:
     name: Automation enabled
-    description: Allows deletion runs from within Home Assistant (button, action rs_db_hygiene.loeschlauf_starten, automation) via the RS DB Hygiene integration. “Deletion enabled” must also be on.
+    description: Allows deletion runs from within Home Assistant (button, action rs_db_hygiene.loeschlauf_starten, automation) via the DB Hygiene MariaDB Edition integration. “Deletion enabled” must also be on.
   design:
     name: Interface design
     description: "“rs-classic” is the previous look. “rs-aura” is a calm soft UI in shades of grey with soft shadows and a copper accent, inspired by Aura domu (krystianokris, MIT). Light or dark follows the system or browser setting in both designs. The app applies a change the next time the page is reloaded."

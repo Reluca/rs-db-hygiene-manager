@@ -152,8 +152,8 @@ def _ampel(b, s):
 def betreff(b, jetzt=None, s=None):
     s = s or _S(_sprache_von(b))
     erstellt = _g(b, "stand", "erstellt")
-    # Betreff „RS DB Hygiene Manager – Statusbericht 03.12.2026 (Ampelstatus: rot)“
-    return s.t("RS DB Hygiene Manager – Statusbericht {x} (Ampelstatus: {x})", s.zeit(erstellt if bt.zahl_ok(erstellt) else jetzt, "datum"),
+    # Betreff „DB Hygiene MariaDB Edition – Statusbericht 03.12.2026 (Ampelstatus: rot)“
+    return s.t("DB Hygiene MariaDB Edition – Statusbericht {x} (Ampelstatus: {x})", s.zeit(erstellt if bt.zahl_ok(erstellt) else jetzt, "datum"),
                _ampel(b, s))
 
 
@@ -219,7 +219,7 @@ def text(b, s=None):
     v = b.get("vergleich") or {}
     z = []
     a = z.append
-    a(t("RS DB Hygiene Manager – Statusbericht"))
+    a(t("DB Hygiene MariaDB Edition – Statusbericht"))
     a(_kopfzeile(b, s))
     a(t("Ampelstatus: {x}", _ampel(b, s)))
     for g in b.get("ampel_gruende") or []:
@@ -646,14 +646,14 @@ def html_mail(b, s=None, link=None):
     # Titel und Kopfzeile ohne Rahmen über den Karten, der Status als eigene Karte wie die Blöcke darunter
     kopf = ('<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">'
             f'<tr><td style="padding:0 2px;font-size:20px;font-weight:bold;color:#263238;line-height:26px;mso-line-height-rule:exactly">'
-            f'{_e(t("RS DB Hygiene Manager – Statusbericht"))}</td></tr>'
+            f'{_e(t("DB Hygiene MariaDB Edition – Statusbericht"))}</td></tr>'
             f'<tr><td style="padding:2px 2px 0;color:{GRAU};font-size:12px">{_e(_kopfzeile(b, s))}</td></tr></table>')
     # Regelcheck und Empfehlungen direkt unter dem Ampelstatus
     karten = [kopf, _ampel_karte(b, s, link), _regelcheck_karte(b, s, link), _empfehlungen_karte(b, s, link), _fazit_karte(b, s, link),
               _kennzahlen(b, s, link), _laeufe_karte(b, s, link)]
     innen = "".join((_abstand() if i else "") + f'<tr><td style="padding:0">{k}</td></tr>' for i, k in enumerate(k for k in karten if k))
     fuss = (f'<tr><td style="padding:14px {EINZUG}px 0;color:{GRAU};font-size:12px">'
-            f'{_e(t("Erstellt von der App RS DB Hygiene Manager {x}", _g(b, "stand", "app_version") or ""))}'
+            f'{_e(t("Erstellt von der App DB Hygiene MariaDB Edition {x}", _g(b, "stand", "app_version") or ""))}'
             + (" · " + _a(link, "entitaeten", _e(t("Im Browser öffnen"))) if _link_ok(link) else "") + "</td></tr>")
     roh = (f'<table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{SEITE}" style="background:{SEITE}">'
             f'<tr><td align="center" style="padding:20px 8px">'
@@ -681,4 +681,4 @@ def mail(b, sprache=None, link=None):
     except Exception as f:  # noqa: BLE001 – eine kaputte Darstellung darf den Bericht nicht verhindern
         hinweis = s.t("Die Mail zum Statusbericht konnte nicht zusammengesetzt werden ({x}). Bitte das Log der App prüfen.",
                       type(f).__name__)
-        return {"betreff": s.t("RS DB Hygiene Manager – Statusbericht (Darstellungsfehler)"), "text": hinweis, "html": f"<p>{_e(hinweis)}</p>"}
+        return {"betreff": s.t("DB Hygiene MariaDB Edition – Statusbericht (Darstellungsfehler)"), "text": hinweis, "html": f"<p>{_e(hinweis)}</p>"}

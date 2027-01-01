@@ -82,7 +82,7 @@ def _drin(schema, b):
 
 def bewerte(schema, kompat, integration=None, ha_version=None):
     """None, wenn Löschen erlaubt ist; sonst {"fall", "text", "details"}. Fälle:
-    1 Integration veraltet · 2 RS DB Hygiene Manager zu alt für diese HA-Version · 3 HA zu alt · 4 App veraltet ·
+    1 Integration veraltet · 2 DB Hygiene MariaDB Edition zu alt für diese HA-Version · 3 HA zu alt · 4 App veraltet ·
     0 Freigabe-Datei ungültig oder Schema nicht lesbar. integration: Bereich der Integration aus ihrem Kopf (None = unbekannt)."""
     if kompat.get("daten") is None:
         return {"fall": 0, "text": "Die Freigabe-Datei ist ungültig – das Löschen ist pausiert, bis sie korrigiert ist.",
@@ -98,18 +98,18 @@ def bewerte(schema, kompat, integration=None, ha_version=None):
     if _drin(schema, app):
         if integration is not None and not _drin(schema, integration):
             return {"fall": 1, "details": details,
-                    "text": "Die Integration RS DB Hygiene Manager ist veraltet. Bitte in HACS aktualisieren und HA neu starten – "
+                    "text": "Die Integration DB Hygiene MariaDB Edition ist veraltet. Bitte in HACS aktualisieren und HA neu starten – "
                             "bis dahin ist das Löschen pausiert."}
         return None
     if _drin(schema, integration):
         return {"fall": 4, "details": details,
-                "text": "Die App RS DB Hygiene Manager ist veraltet. Bitte im App-Store aktualisieren – bis dahin ist das Löschen pausiert."}
+                "text": "Die App DB Hygiene MariaDB Edition ist veraltet. Bitte im App-Store aktualisieren – bis dahin ist das Löschen pausiert."}
     if schema > app["bis"]:
         return {"fall": 2, "details": details,
-                "text": f"{ha} hat den Aufbau der Datenbank geändert. Diese Version des RS DB Hygiene Managers ist dafür noch nicht "
+                "text": f"{ha} hat den Aufbau der Datenbank geändert. Diese Version der DB Hygiene MariaDB Edition ist dafür noch nicht "
                         "freigegeben. Das Löschen ist pausiert, bis ein Update erscheint – deine Daten bleiben unverändert."}
     mindest = d.get("mindest_ha") or d["ha_version"].get(app["von"])
     return {"fall": 3, "details": details,
-            "text": "Diese Version des RS DB Hygiene Managers braucht "
+            "text": "Diese Version der DB Hygiene MariaDB Edition braucht "
                     + (f"mindestens Home Assistant {mindest}" if mindest else "ein neueres Home Assistant")
                     + ". Bitte HA aktualisieren – bis dahin ist das Löschen pausiert."}

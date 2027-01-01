@@ -557,7 +557,7 @@ def sperren(p, freigegeben, job, token, aktuell_pkd=None, analyse_pruefen=True):
     startet in diesem Fall vorher selbst eine Analyse."""
     s = []
     if not freigegeben:
-        s.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); wirkt nach dem Speichern sofort, ohne Neustart der App.")
+        s.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → DB Hygiene MariaDB Edition → Konfiguration); wirkt nach dem Speichern sofort, ohne Neustart der App.")
     if job:
         s.append(f"Es läuft bereits: {JOBNAMEN.get(job.get('art'), job.get('art'))}.")
     if analyse_pruefen and time.time() - float(p["analyse_zeit"]) > ANALYSE_MAX_ALTER_S:
@@ -568,7 +568,7 @@ def sperren(p, freigegeben, job, token, aktuell_pkd=None, analyse_pruefen=True):
     if not p["gruppen"] and not b_im_lauf and not p.get("huellen"):
         s.append("Nach den aktiven Regeln gibt es nichts zu löschen."
                  + ("" if p.get("stufe_b", True) or not (p.get("summe") or {}).get("auftraege_b")
-                    else " Statistik und Events bräuchten die Integration RS DB Hygiene (Stufe B), die nicht aktiv ist."))
+                    else " Statistik und Events bräuchten die Integration DB Hygiene MariaDB Edition (Stufe B), die nicht aktiv ist."))
     if not token:
         s.append("Kein Zugang zur HA-API (SUPERVISOR_TOKEN fehlt).")
     return s

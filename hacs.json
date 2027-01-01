@@ -1,5 +1,5 @@
 {
-  "name": "RS DB Hygiene Manager",
+  "name": "DB Hygiene MariaDB Edition",
   "homeassistant": "2026.10.0",
   "render_readme": true
 }

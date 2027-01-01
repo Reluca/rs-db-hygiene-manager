@@ -1,7 +1,7 @@
-"""RS DB Hygiene Manager – Mini-Integration für die App „RS DB Hygiene Manager“.
+"""DB Hygiene MariaDB Edition – Mini-Integration für die App „DB Hygiene MariaDB Edition“.
 
 Zusätzlich Brücke zur App: Die App meldet sich per Supervisor-Discovery an (Host, Port, Schlüssel);
-die Integration fragt ihren Status ab und stellt Entitäten (Gerät „RS DB Hygiene Manager“), die Dienste
+die Integration fragt ihren Status ab und stellt Entitäten (Gerät „DB Hygiene MariaDB Edition“), die Dienste
 loeschlauf_starten / analyse_starten / attribut_analyse_starten und das Event rs_db_hygiene_lauf_beendet für Automationen bereit.
 
 Stellt den Dienst rs_db_hygiene.purge bereit. Er löscht in 5-Min-Statistik, Langzeitstatistik und Events (mit
@@ -48,7 +48,7 @@ from homeassistant.const import Platform
 from homeassistant.loader import async_get_integration
 
 from . import kern, kompatibilitaet
-from .const import ALTER_TITEL, DOMAIN, KOPF_SCHEMA, KOPF_VERSION, NAME
+from .const import ALTE_TITEL, DOMAIN, KOPF_SCHEMA, KOPF_VERSION, NAME
 from .coordinator import DbhCoordinator, DbhDaten
 
 _LOGGER = logging.getLogger(__name__)
@@ -260,7 +260,7 @@ async def _schema_pruefen(hass: HomeAssistant) -> dict[str, Any]:
         schluessel = "schema_ha_zu_alt"
         platz["mindest"] = str(k["ha_version"].get(k["von"]) or "–")
         grund = f"Integration braucht ein neueres Home Assistant (mindestens {platz['mindest']})"
-    _LOGGER.warning("RS DB Hygiene: Recorder-Schema %s/%s nicht freigegeben – Löschen pausiert. %s", schema, SCHEMA_VERSION, grund)
+    _LOGGER.warning("DB Hygiene MariaDB Edition: Recorder-Schema %s/%s nicht freigegeben – Löschen pausiert. %s", schema, SCHEMA_VERSION, grund)
     ir.async_create_issue(hass, DOMAIN, ISSUE_SCHEMA, is_fixable=False, severity=ir.IssueSeverity.ERROR,
                           translation_key=schluessel, translation_placeholders=platz)
     return k
@@ -339,7 +339,7 @@ async def _bericht(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     global _stichtag_gewarnt
     if "stichtag_setzen" in call.data and not _stichtag_gewarnt:      # Einmal je HA-Start
         _stichtag_gewarnt = True
-        _LOGGER.warning("RS DB Hygiene: stichtag_setzen hat seit 0.7.0 keine Wirkung und wird in einer späteren Version "
+        _LOGGER.warning("DB Hygiene MariaDB Edition: stichtag_setzen hat seit 0.7.0 keine Wirkung und wird in einer späteren Version "
                         "entfernt – bitte aus der Automation löschen (Aktion bericht_erstellen)")
     return await coordinator.bericht(dict(call.data))
 
@@ -369,7 +369,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
         async_register_admin_service(hass, DOMAIN, SERVICE_STATES, purge_states, schema=SCHEMA_STATES, supports_response=SupportsResponse.OPTIONAL)
     else:
-        _LOGGER.warning("RS DB Hygiene: PurgeEntitiesTask fehlt in dieser HA-Version – purge_states nicht verfügbar, "
+        _LOGGER.warning("DB Hygiene MariaDB Edition: PurgeEntitiesTask fehlt in dieser HA-Version – purge_states nicht verfügbar, "
                         "die App löscht States mit ganzen Tagen")
     async_register_admin_service(hass, DOMAIN, "loeschlauf_starten", starten, schema=SCHEMA_START, supports_response=SupportsResponse.OPTIONAL)
     async_register_admin_service(hass, DOMAIN, "analyse_starten", analyse)
@@ -380,14 +380,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry[DbhDaten]) -> bool:
     kompat = await _schema_pruefen(hass)
-    if entry.title == ALTER_TITEL:
+    if entry.title in ALTE_TITEL:
         # Gespeicherten Titel einmal angleichen; einen vom Nutzer gewählten Titel nicht anfassen
         hass.config_entries.async_update_entry(entry, title=NAME)
 
     # Brücke zur App – erst, wenn die App sich per Discovery gemeldet hat. Der Eintrag bleibt ohne sie
     # geladen, damit die Löschdienste für die App-Löschläufe zur Verfügung stehen.
     if not entry.data.get("host"):
-        _LOGGER.warning("RS DB Hygiene: noch keine Verbindungsdaten der App – App auf ≥ 0.4.0 aktualisieren und starten (Discovery)")
+        _LOGGER.warning("DB Hygiene MariaDB Edition: noch keine Verbindungsdaten der App – App auf ≥ 0.4.0 aktualisieren und starten (Discovery)")
         entry.runtime_data = DbhDaten(kompat)
         return True
 

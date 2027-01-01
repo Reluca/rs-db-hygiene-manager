@@ -1,4 +1,4 @@
-# RS DB Hygiene Manager – example automation "Repack" / Beispiel-Automation „Repack“
+# DB Hygiene MariaDB Edition – example automation "Repack" / Beispiel-Automation „Repack“
 #
 # EN: Compacts the recorder database (SQLite VACUUM via recorder.purge with repack: true) every Sunday at 04:00, with enough
 #     distance to the nightly deletion run (00:30). SQLite does not give space freed by deletion back to the file system; only
@@ -18,10 +18,10 @@
 #
 # Entity IDs / Entity-IDs
 #   EN: From integration 0.7.1 fixed: sensor.rs_db_hygiene_status. Older installations may use another ID
-#       (e.g. sensor.rs_db_hygiene_manager_status) – check the device RS DB Hygiene Manager and replace it below.
+#       (e.g. sensor.rs_db_hygiene_manager_status) – check the device DB Hygiene MariaDB Edition and replace it below.
 #   DE: Ab Integration 0.7.1 fest: sensor.rs_db_hygiene_status. Ältere Installationen haben ggf. eine andere ID
-#       (z. B. sensor.rs_db_hygiene_manager_status) – am Gerät RS DB Hygiene Manager nachsehen und unten ersetzen.
-alias: RS DB Hygiene – Repack
+#       (z. B. sensor.rs_db_hygiene_manager_status) – am Gerät DB Hygiene MariaDB Edition nachsehen und unten ersetzen.
+alias: DB Hygiene MariaDB Edition – Repack
 description: Weekly repack of the recorder database (Sunday 04:00) / Wöchentlicher Repack der Recorder-Datenbank (sonntags 04:00)
 mode: single
 max_exceeded: silent

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RS DB Hygiene Manager</title>
+<title>DB Hygiene MariaDB Edition</title>
 <!-- Design aus der App-Option „design“ (zuletzt gemerkt) vor dem ersten Zeichnen setzen, damit nichts umspringt -->
 <script>try { if (localStorage.getItem("dbh_design") === "rs-aura") document.documentElement.classList.add("rs-aura"); } catch (e) { /* ohne Speicher rs-classic */ }</script>
 <!-- Sprache der Oberfläche (übersetzt bei Englisch die sichtbaren Texte) -->
@@ -1183,7 +1183,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
     <text x="163" y="54" text-anchor="middle" font-weight="600" font-size="24" fill="#fff" font-family="system-ui, sans-serif">RS</text>
   </svg></div><div class="w-text">please wait<i>.</i><i>.</i><i>.</i></div></div>
 <header>
-  <div class="kopf-titel"><h1><svg class="kopf-logo" viewBox="8 8 484 184" role="img" aria-label="RS DB Hygiene Manager"><title>RS DB Hygiene Manager</title>
+  <div class="kopf-titel"><h1><svg class="kopf-logo" viewBox="8 8 484 184" role="img" aria-label="DB Hygiene MariaDB Edition"><title>DB Hygiene MariaDB Edition</title>
     <rect x="10" y="10" width="180" height="180" rx="36" fill="#5c0000"/>
     <path d="M40 92 L95 42 L150 92 V160 H40 Z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>
     <path d="M56 102 v38 a20 6 0 0 0 40 0 v-38 z" fill="#fff"/>
@@ -1298,10 +1298,10 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
 
       <details open id="h-worum"><summary>1. Worum geht es?</summary>
         <p>Home Assistant speichert alles, was passiert, in seiner Datenbank (Recorder: SQLite-Datei <code>home-assistant_v2.db</code> oder MariaDB). Ohne Pflege wächst sie stetig.
-          Der <b>RS DB Hygiene Manager</b> zeigt, was wie viel Platz belegt.</p>
+          Der <b>DB Hygiene MariaDB Edition</b> zeigt, was wie viel Platz belegt.</p>
         <p>Mit <b>Regeln</b> legst du fest, wie lange welche Daten aufbewahrt werden. Mit Vorhaltezeiten von 1 Tag bis unendlich – wenn es sein muss pro Entität. Du entscheidest selbst!</p>
         <p>Ein <b>Löschlauf</b> entfernt dann nur, was älter ist als diese Zeit.</p>
-        <p>Die App selbst arbeitet <b>nur lesend</b>. Gelöscht wird ausschließlich über die Dienste von Home Assistant: der RS DB Hygiene Manager formuliert Löschaufträge und übergibt diese an Home Assistant zur Ausführung (und nur, wenn du es über die App-Konfiguration erlaubst).</p>
+        <p>Die App selbst arbeitet <b>nur lesend</b>. Gelöscht wird ausschließlich über die Dienste von Home Assistant: die DB Hygiene MariaDB Edition formuliert Löschaufträge und übergibt diese an Home Assistant zur Ausführung (und nur, wenn du es über die App-Konfiguration erlaubst).</p>
       </details>
 
       <details open id="h-start"><summary>2. Erste Schritte</summary>
@@ -1357,7 +1357,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
             <tr><td><b>keine</b> (Langzeit)</td><td>Alle Stundenwerte löschen; bei verwaisten Entitäten auch den Statistik-Eintrag selbst.</td></tr>
           </tbody>
         </table>
-        <p id="h-kalendertage"><b>Kalendertage:</b> Die Grenze ist immer Mitternacht (Ortszeit), egal wann der Lauf startet. Das braucht die Integration <i>RS DB Hygiene</i> (HA selbst löscht übrigens nach <a class="hverweis" href="#h-faq-ha-vorbereiten"><code>purge_keep_days</code></a> weiter ab dem Zeitpunkt seines Purge, nicht ab Mitternacht).</p>
+        <p id="h-kalendertage"><b>Kalendertage:</b> Die Grenze ist immer Mitternacht (Ortszeit), egal wann der Lauf startet. Das braucht die Integration <i>DB Hygiene MariaDB Edition</i> (HA selbst löscht übrigens nach <a class="hverweis" href="#h-faq-ha-vorbereiten"><code>purge_keep_days</code></a> weiter ab dem Zeitpunkt seines Purge, nicht ab Mitternacht).</p>
       </details>
 
       <details id="h-regeln"><summary>5. Regeln und Rangfolge</summary>
@@ -1434,7 +1434,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         <ul>
           <li><b>Voraussetzung:</b> Hauptschalter „Löschen freigegeben“ (App-Konfiguration). Für Läufe aus HA (Knopf, Dienst, Automation) zusätzlich „Automatik freigegeben“.</li>
           <li><b>States und Attribute:</b> über HAs Purge für Entitäten (<code>rs_db_hygiene.purge_states</code>, dieselbe Arbeit wie <code>recorder.purge_entities</code>, aber für ganze Kalendertage, siehe <a class="hverweis" href="#h-kalendertage">Kalendertage</a>); HA entfernt dabei nicht mehr benutzte Attribute mit.</li>
-          <li><b>5-Min-Statistik, Langzeit, Events:</b> über die Integration <i>RS DB Hygiene</i>; läuft zuerst und hat eine eigene Obergrenze.</li>
+          <li><b>5-Min-Statistik, Langzeit, Events:</b> über die Integration <i>DB Hygiene MariaDB Edition</i>; läuft zuerst und hat eine eigene Obergrenze.</li>
           <li><b>Attribute kürzer als die States:</b> über die Integration; abgetrennt werden nur States, deren Attributzeile danach frei wird. Bleibt eine Zeile ohnehin (neuere States benutzen dieselben Attribute), behalten auch die alten States ihre Attribute – das spart viel Schreibarbeit ohne Platzverlust. Läuft nach den States.</li>
           <li><b>Obergrenzen je Lauf:</b> States 5 Mio. Zeilen, Statistik und Events 2 Mio., Abtrennen der Attribute 2 Mio. States (App-Konfiguration). Was nicht mehr passt (Spalte Überhang), folgt im nächsten Lauf (manuell oder durch eine HA-Automation gestartet).</li>
           <li>Vor jedem Paket zählt die App genau nach. Die App selbst schreibt nie in die Datenbank. Im App-Protokoll steht jede Minute der Fortschritt.</li>
@@ -1512,7 +1512,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
   auto_purge: false       # HA löscht nicht mehr selbst, das übernimmt die App
   auto_repack: false      # HA verdichtet nicht mehr selbst, das übernimmt die Automation in Schritt 3</pre>
         <p>Dann unter Entwicklerwerkzeuge → YAML „Konfiguration prüfen“ und HA neu starten. Die App erwartet mindestens 3650 Tage (10 Jahre); ist der Zeitraum kürzer, zeigt sie oben einen gelben Hinweis.</p>
-        <p><b>2. Die App einstellen</b><br>Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration:</p>
+        <p><b>2. Die App einstellen</b><br>Einstellungen → Apps → DB Hygiene MariaDB Edition → Konfiguration:</p>
         <ul>
           <li><b>Löschen freigegeben (Hauptschalter):</b> einschalten, sobald du wirklich löschen willst. Solange er aus ist, löscht die App nichts.</li>
           <li><b>Automatik freigegeben:</b> nur erforderlich, wenn Löschläufe aus HA gesteuert werden sollen (Schritt 3).</li>
@@ -1522,12 +1522,12 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
         <p>Speichern, App neu starten. Danach weiter mit den <a class="hverweis" href="#h-start">Ersten Schritten</a>: Analyse, Regeln anlegen, Löschplan ansehen.</p>
         <p><b>3. Optional: automatisch löschen und verdichten</b><br>Wer nur von Hand im Reiter Löschen arbeitet, braucht diesen Schritt nicht.</p>
         <!-- Marketplace statt HACS, Beispielzeiten wie in docs/, Verweis auf die Beispiel-YAMLs -->
-        <p><i>a) Integration installieren:</i> Einstellungen → Marketplace → „RS DB Hygiene Manager“ suchen und herunterladen (bis HA 2026.10 über HACS).
+        <p><i>a) Integration installieren:</i> Einstellungen → Marketplace → ⋮ → Benutzerdefinierte Repositories → https://github.com/Reluca/rs-db-hygiene-manager (Typ „Integration“) hinzufügen und „DB Hygiene MariaDB Edition“ herunterladen (bis HA 2026.10 über HACS).
           Danach HA neu starten. HA findet die App selbst: Einstellungen → Geräte &amp; Dienste → „Entdeckt“ → Hinzufügen.</p>
         <p>Ausführliche Beispiel-Automationen (Löschlauf, Repack, Statusbericht per Mail; Kommentare deutsch und englisch) liegen auf GitHub im Ordner <a href="https://github.com/Reluca/rs-db-hygiene-manager/tree/mariadb-hybrid-adapter/docs" target="_blank" rel="noopener noreferrer">docs</a>. Die beiden Beispiele hier sind die Kurzfassung.</p>
         <p><i>b) Automation (Beispiel) „Löschlauf“</i> – startet jede Nacht um 00:30 einen Löschlauf und meldet das Ergebnis:</p>
-        <p>Hinweis zu den Entity-IDs: Ab Integration 0.7.1 heißen alle Entitäten fest rs_db_hygiene_ plus Schlüssel, so wie in den Beispielen. Wurde die Integration früher eingerichtet, können die IDs anders lauten (z. B. mit _manager_ oder auf Englisch). Nachsehen unter Einstellungen → Geräte &amp; Dienste → Geräte → RS DB Hygiene Manager und im Beispiel anpassen.</p>
-<pre>alias: RS DB Hygiene – Löschlauf
+        <p>Hinweis zu den Entity-IDs: Ab Integration 0.7.1 heißen alle Entitäten fest rs_db_hygiene_ plus Schlüssel, so wie in den Beispielen. Wurde die Integration früher eingerichtet, können die IDs anders lauten (z. B. mit _manager_ oder auf Englisch). Nachsehen unter Einstellungen → Geräte &amp; Dienste → Geräte → DB Hygiene MariaDB Edition und im Beispiel anpassen.</p>
+<pre>alias: DB Hygiene MariaDB Edition – Löschlauf
 mode: single
 triggers:
   - trigger: time
@@ -1549,7 +1549,7 @@ actions:
         continue_on_timeout: true
       - action: persistent_notification.create
         data:
-          title: RS DB Hygiene – Löschlauf
+          title: DB Hygiene MariaDB Edition – Löschlauf
           message: &gt;-
             {% if wait.trigger %}Löschlauf {{ wait.trigger.event.data.status }}:
             {{ wait.trigger.event.data.geloescht }} Zeilen,
@@ -1558,10 +1558,10 @@ actions:
     else:
       - action: persistent_notification.create
         data:
-          title: RS DB Hygiene – Löschlauf
+          title: DB Hygiene MariaDB Edition – Löschlauf
           message: "Kein Löschlauf: Status {{ states('sensor.rs_db_hygiene_status') }}"</pre>
         <p><i>c) Automation „Verdichten“</i> – Löschen allein macht die Datei nicht kleiner (siehe <a class="hverweis" href="#h-faq-repack">FAQ: Warum wird die Datei nach dem Löschen nicht kleiner?</a>). Diese Automation verdichtet sonntags 10 Minuten nach dem Löschlauf:</p>
-<pre>alias: RS DB Hygiene – Verdichten
+<pre>alias: DB Hygiene MariaDB Edition – Verdichten
 mode: single
 triggers:
   - trigger: event
@@ -1600,7 +1600,7 @@ actions:
         <h3 id="h-faq-menge">Warum ist die Löschmenge 0, obwohl die Regel greift?</h3>
         <p>Die Daten sind noch nicht alt genug: jünger als die Vorhaltezeit, bei „keine“ von heute (siehe <a class="hverweis" href="#h-werte">Werte einer Vorhaltezeit</a>).</p>
         <h3 id="h-faq-zuwachs">Wie lange bleiben die Zuwachsdaten der Charts?</h3>
-        <p>Die Charts „Zeilen pro Tag“ (je Entität, Kachel Daten gesamt, Kachel Events) lesen die Zuwachs-Statistik. Sie speichert die Tageswerte <b>24 Monate</b>; der Wert steht in der App-Option <code>zuwachs_monate</code> (1 bis 240; Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration). Ältere Tage entfernt die nächste Analyse; sie lassen sich danach nicht wiederherstellen. Die Datei ist klein (einige Zeilen je Entität und Tag) und unabhängig von den Löschläufen und von purge_keep_days.</p>
+        <p>Die Charts „Zeilen pro Tag“ (je Entität, Kachel Daten gesamt, Kachel Events) lesen die Zuwachs-Statistik. Sie speichert die Tageswerte <b>24 Monate</b>; der Wert steht in der App-Option <code>zuwachs_monate</code> (1 bis 240; Einstellungen → Apps → DB Hygiene MariaDB Edition → Konfiguration). Ältere Tage entfernt die nächste Analyse; sie lassen sich danach nicht wiederherstellen. Die Datei ist klein (einige Zeilen je Entität und Tag) und unabhängig von den Löschläufen und von purge_keep_days.</p>
         <h3 id="h-faq-passiv">Warum steht in der Löschtabelle nie „passiv“?</h3>
         <p>Passive Regeln wirken nicht und kommen deshalb gar nicht erst in den Löschplan. Die Spalte „Entitäts-Status“ im Reiter Löschen zeigt nicht den Zustand der Regel, sondern den der <b>Entität</b> in HA:</p>
         <ul>
@@ -1628,7 +1628,7 @@ actions:
         <h3 id="h-faq-events">Brauche ich Events?</h3>
         <p>Nur für das Logbuch („Aktivität“). Verlauf, Statistik und Energie-Dashboard kommen ohne Events aus. Große, wenig genutzte Typen wie <code>call_service</code> kurz halten.</p>
         <h3 id="h-faq-attribute">Was ist mit Attributen, die ich lange brauche?</h3>
-        <p>Attribute haben eine eigene Frist: den <b>Attribut-Standard</b> (Voreinstellung „wie Kurzzeit“, im Reiter Regeln unter der Tabelle einstellbar; sinnvoll sind z. B. 30 Tage) oder den Attribut-Wert einer Regel. Nach dieser Frist trennt die App die Attribute von den States (die States selbst bleiben bis zu ihrer Kurzzeit); die Attributzeilen, die dann niemand mehr braucht, entfernt sie. Wirksam ist nie mehr als die Kurzzeit. Brauchst du die Attribute länger, setze in der Regel einen längeren Attribut-Wert, bei einer <b>Schutz</b>-Regel die Option „Attribute mitschützen“. Für Langzeitaufzeichnungen überführe wichtige Werte in eigene Entitäten (z. B. mit Template-Sensoren). Das Trennen läuft über die Integration RS DB Hygiene (ab 0.5.6b9).</p>
+        <p>Attribute haben eine eigene Frist: den <b>Attribut-Standard</b> (Voreinstellung „wie Kurzzeit“, im Reiter Regeln unter der Tabelle einstellbar; sinnvoll sind z. B. 30 Tage) oder den Attribut-Wert einer Regel. Nach dieser Frist trennt die App die Attribute von den States (die States selbst bleiben bis zu ihrer Kurzzeit); die Attributzeilen, die dann niemand mehr braucht, entfernt sie. Wirksam ist nie mehr als die Kurzzeit. Brauchst du die Attribute länger, setze in der Regel einen längeren Attribut-Wert, bei einer <b>Schutz</b>-Regel die Option „Attribute mitschützen“. Für Langzeitaufzeichnungen überführe wichtige Werte in eigene Entitäten (z. B. mit Template-Sensoren). Das Trennen läuft über die Integration DB Hygiene MariaDB Edition (ab 0.5.6b9).</p>
         <h3 id="h-faq-vorn">Wie fange ich mit den Regeln von vorn an?</h3>
         <p>Reiter Regeln → <b>Regeln verwalten …</b> → <b>Auf Startregeln zurücksetzen</b>. Alle Regeln werden durch die Startliste ersetzt (alle passiv außer <a class="hverweis" href="#h-ha-standard">HA-Standard</a>). Vorher sichert die App die bisherigen Regeln; unter „Sicherungen“ lässt sich jeder Stand wiederherstellen (die letzten 10 bleiben). Ein Stand mit genau dem Inhalt der Startliste trägt den Vermerk „= Startregeln“ – wer zweimal hintereinander zurücksetzt, findet die eigenen Regeln in der älteren Sicherung. Gesperrt, solange ein Löschlauf läuft.</p>
         <h3 id="h-faq-empfehlungen">Nach dem Zurücksetzen sind die Empfehlungen fast leer – warum?</h3>
@@ -1646,7 +1646,7 @@ actions:
           <li><b>Aufräumen und prüfen:</b> Der <a class="hverweis" href="#h-regelcheck">Regelwerk-Check</a> im Reiter Regeln findet doppelte, wirkungslose und zusammenlegbare Regeln. In der Löschtabelle zeigen die Rangnummern und der Tooltip „hat Vorrang vor …“, ob z. B. eine integration-Regel eine kürzere vielschreiber-Regel überstimmt.</li>
         </ol>
         <h3 id="h-faq-langzeit">Wie begrenze ich die Langzeitstatistik?</h3>
-        <p>Die Langzeitstatistik (Stundenstatistik) löscht Home Assistant nie selbst. Pro Entität mit Statistik kommen 24 Zeilen am Tag dazu, rund 0,7 MB im Jahr; bei mehreren tausend Entitäten summiert sich das über die Jahre. Die Langzeit wird getrennt von der Kurzzeit geregelt: Eine Regel, die nur die Langzeit setzt, lässt die Kurzzeit unverändert. Das Löschen der Langzeit läuft über die Integration <i>RS DB Hygiene</i>.</p>
+        <p>Die Langzeitstatistik (Stundenstatistik) löscht Home Assistant nie selbst. Pro Entität mit Statistik kommen 24 Zeilen am Tag dazu, rund 0,7 MB im Jahr; bei mehreren tausend Entitäten summiert sich das über die Jahre. Die Langzeit wird getrennt von der Kurzzeit geregelt: Eine Regel, die nur die Langzeit setzt, lässt die Kurzzeit unverändert. Das Löschen der Langzeit läuft über die Integration <i>DB Hygiene MariaDB Edition</i>.</p>
         <ol>
           <li><b>Gezielt:</b> Regeln für Klassen, Integrationen oder einzelne Entitäten mit der Langzeit, die sie brauchen (z. B. Temperatur 5 Jahre), oder „unbegrenzt“ für alles, was dauerhaft bleiben soll. Die Empfehlung der Art <b>Langzeit</b> schlägt eine Sammelregel mit 1 Jahr für alle nirgends verwendeten Entitäten vor. „Verwendet“ erkennt die App nur an den Konfigurationsdateien (Dashboards, Automationen, Skripte, Szenen, Templates, Helfer, Energie); wer Werte nur im Verlauf ansieht oder in anderen Programmen (z. B. Grafana, Node-RED) nutzt, prüft die Treffer vorher und legt die Regel zunächst passiv an.</li>
           <li><b>Auffangnetz („Lumpensammler“):</b> Im Dialog der Regel <a class="hverweis" href="#h-ha-standard">HA-Standard</a> die Langzeit auf einen Wert wie 1 Jahr stellen. Sie gilt für alle Entitäten, für die keine andere Regel eine Langzeit setzt – auch für künftige. Zähler (<code>state_class: total</code> bzw. <code>total_increasing</code>) behalten ihre Langzeit immer; <i>schutz</i>-Regeln gehen vor.</li>
@@ -1922,7 +1922,7 @@ const zeit = ts => ts ? I18N.zeit(new Date(ts * 1000), { dateStyle: "short", tim
 // auch ' und ` maskiert (Werte in einfach gequoteten Attributen)
 const esc = s => String(s ?? "").replace(/[&<>"'`]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" }[c]));
 // Notiz der Empfehlungen kurz „RS DB HM“, im Tooltip ausgeschrieben
-const notizLang = s => String(s ?? "").replace(/\bRS DB HM\b/g, "RS DB Hygiene Manager");
+const notizLang = s => String(s ?? "").replace(/\bRS DB HM\b/g, "DB Hygiene MariaDB Edition");
 // Spaltentitel – Hauptbegriff prominent, Klammerteil am Ende
 const kopfText = t => { const m = /^(.+?)\s*(\([^()]*\))$/.exec(t || ""); return m ? `<span class="tk">${esc(m[1])}</span> <span class="tz">${esc(m[2])}</span>` : `<span class="tk">${esc(t)}</span>`; };
 const speicher = { // Browser-Speicher nur für Komfort; darf fehlen
@@ -1998,7 +1998,7 @@ const ladeSort = (schluessel, std) => {
   return std;
 };
 // Ort der Schalter in HA
-const SCHALTER_ORT = "Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration";
+const SCHALTER_ORT = "Einstellungen → Apps → DB Hygiene MariaDB Edition → Konfiguration";
 const SORT_STD_ENT = [{ k: "rows", desc: true }];
 const S = { offset: 0, limit: +speicher.lies("dbh_limit", "100"), sortierung: ladeSort("dbh_sort_ent", SORT_STD_ENT), regeln: null, version: 0,
             status: null, f: {}, optionen: null, render: 0, probe: null, auswahl: new Set(),
@@ -2507,9 +2507,9 @@ function zeigeKennung(a) {
   const el = $("#kennung"); if (!el || !a?.version) return;
   const beta = /\(Beta\)/.test(a.name || "") || /b\d+$/.test(a.version);
   el.textContent = beta ? `Beta ${a.version}` : a.version;
-  el.title = `${a.name || "RS DB Hygiene Manager"} ${a.version}`;
+  el.title = `${a.name || "DB Hygiene MariaDB Edition"} ${a.version}`;
   el.classList.toggle("beta", beta); el.hidden = false;
-  document.title = beta ? "RS DB Hygiene Manager (Beta)" : "RS DB Hygiene Manager";
+  document.title = beta ? "DB Hygiene MariaDB Edition (Beta)" : "DB Hygiene MariaDB Edition";
 }
 // Vorlauf der Löschgrenzen (purge_keep_days, Regel HA:standard) – gelb ab 14, rot ab 7 Tagen; quittierbar
 const VORLAUF_TIP = "Vorlauf = Tage bis zur ersten Löschung des frühesten betroffenen Datensatzes (Stand der letzten Analyse); Entitäten, deren Daten schon gelöscht werden, zählen nicht. „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze, kommt eine Entität ins Warnfenster oder wird sie rot, erscheint sie wieder.";
@@ -2518,11 +2518,11 @@ const VORLAUF_TIP_NEU = "Neue Entitäten seit der Bestätigung der Kurzzeit von 
 function zeigeBanner(o, pruefung, vorlauf, datenbank) {
   const t = [];
   if (datenbank?.status === "manual") {
-    t.push(["Recorder-Datenbank nicht erkannt:", "Recorder-Konfiguration nicht automatisch lesbar – Datenbanktyp und Zugangsdaten unter Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration manuell ergänzen.", ""]);
+    t.push(["Recorder-Datenbank nicht erkannt:", "Recorder-Konfiguration nicht automatisch lesbar – Datenbanktyp und Zugangsdaten unter Einstellungen → Apps → DB Hygiene MariaDB Edition → Konfiguration manuell ergänzen.", ""]);
   } else if (datenbank?.backend === "mariadb" && datenbank.status === "detected") {
     const s = datenbank.settings || {};
     const ziel = s.db_socket ? `Socket ${s.db_socket}` : `${s.db_host || "?"}:${s.db_port || 3306}/${s.db_name || "?"}`;
-    t.push(["", `MariaDB erkannt – Recorder-Ziel ${ziel}; Werte unter Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration manuell überschreibbar.`, ""]);
+    t.push(["", `MariaDB erkannt – Recorder-Ziel ${ziel}; Werte unter Einstellungen → Apps → DB Hygiene MariaDB Edition → Konfiguration manuell überschreibbar.`, ""]);
   }
   if (!o.loeschen_freigegeben) t.push(["Löschen gesperrt:", `„Löschen freigegeben“ ist aus (${SCHALTER_ORT}).`, ""]);
   if (!o.automatik_freigegeben) t.push(["Automatik gesperrt:", `Läufe aus HA (Knopf, Dienst, Automation) sind aus${o.loeschen_freigegeben ? " – manuelles Löschen im Tab „Löschen“ geht weiter" : ""} („Automatik freigegeben“, ${SCHALTER_ORT}).`, ""]);
@@ -2816,7 +2816,7 @@ const HILFE = {
     "Den größten Schreibern (Tab Entitäten, nach „Zuwachs“ (Zeilen je Tag) sortieren) eine kürzere Kurzzeit geben."],
   c_kurz: ["5-Min",
     "Speicherbedarf der 5-Min-Statistik (Tabelle statistics_short_term); die Zahl der Zeilen steht unter dem Wert und im Tooltip.",
-    "Die Kurzzeit legen Regeln fest; ohne Regel gilt global = purge_keep_days = {pkd} Tage. Die 5-Min-Statistik löscht die App über die Integration RS DB Hygiene (Stufe B).",
+    "Die Kurzzeit legen Regeln fest; ohne Regel gilt global = purge_keep_days = {pkd} Tage. Die 5-Min-Statistik löscht die App über die Integration DB Hygiene MariaDB Edition (Stufe B).",
     "Den größten Schreibern (Tab Entitäten, nach „Zuwachs“ (Zeilen je Tag) sortieren) eine kürzere Kurzzeit geben."],
   c_lts: ["Langzeit",
     "Zeilen der Langzeit (Stundenstatistik, 1 h) in der Tabelle statistics.",
@@ -6348,7 +6348,7 @@ function zeigeChips() {
   if (alt.length) chip("analyse", "Veraltet: " + alt.join(" · "), "warn", "Die Zahlen auf diesen Reitern (u. a. die Attributzeilen im Plan) stammen aus der letzten Analyse – sie ist älter als 26 Stunden bzw. fehlt.");
   // 5. Integration – nur wenn sie fehlt, nicht bietet, was gebraucht wird, oder ihre Version zu alt ist
   const ig = st.integration;
-  if (ig && !ig.da) chip("integration", "Integration fehlt", "warn", "Die Integration RS DB Hygiene ist in HA nicht aktiv: 5-Min-Statistik, Langzeit, Events und das Löschen der Attribute werden übersprungen.");
+  if (ig && !ig.da) chip("integration", "Integration fehlt", "warn", "Die Integration DB Hygiene MariaDB Edition ist in HA nicht aktiv: 5-Min-Statistik, Langzeit, Events und das Löschen der Attribute werden übersprungen.");
   else if (ig && !ig.exakt) chip("integration", "Integration ohne purge_states", "warn", "Die geladene Integration ist älter als 0.4.5 – Löschen bis zur lokalen Mitternacht ist nicht möglich.");
   else if (ig?.version && versionNr(ig.version) && versionKleiner(versionNr(ig.version), [0, 5, 6, 9]))
     chip("integration", `Integration ${ig.version} zu alt`, "warn", "Das Abtrennen und Löschen der Attribute braucht die Integration ab 0.5.6b9 (nach dem Update HA neu starten).");
@@ -6371,7 +6371,7 @@ function chipKlick(id) {
   if (id === "attr") return attrStandardDialog();
   if (id === "ha") { const i = S.regeln.regeln.findIndex(r => r.id === HA_STD); if (i >= 0) bearbeiteRegel(i); return; }
   if (id === "analyse") return $("#btnAnalyse").click();
-  if (id === "integration") return meldung("Integration RS DB Hygiene", INTEGRATION_FEHLT);
+  if (id === "integration") return meldung("Integration DB Hygiene MariaDB Edition", INTEGRATION_FEHLT);
   if (id === "sperre" || id === "schema") document.querySelector('#tabs button[data-tab="loeschen"]').click();
 }
 function attrStandardDialog() {
@@ -7453,7 +7453,7 @@ function teileAnzeige(teile) {
 const TEIL_NAME = { states: "States (Kurzzeit)", kurz: "5-Min-Statistik (gleiches keep_days wie die States)", lts: "Langzeit (Stundenstatistik)", events: "Events", attr: "Attribute (von den States getrennt, die States bleiben)" };
 const TEIL_WEG = { states: "recorder.purge_entities", kurz: "rs_db_hygiene.purge", lts: "rs_db_hygiene.purge", events: "rs_db_hygiene.purge", attr: "rs_db_hygiene.purge, Tabelle states_attribute" };
 // was „Integration fehlt“ bedeutet – Tooltip im Löschplan (Spalte Hinweis, Kasten oben)
-const INTEGRATION_FEHLT = "Integration fehlt: 5-Min-Statistik, Langzeit und Events löscht der RS DB Hygiene Manager nicht selbst, sondern über die Integration RS DB Hygiene (Dienst rs_db_hygiene.purge). Das geht nur, wenn die Integration in Home Assistant installiert und betriebsbereit ist.\n" +
+const INTEGRATION_FEHLT = "Integration fehlt: 5-Min-Statistik, Langzeit und Events löscht die DB Hygiene MariaDB Edition nicht selbst, sondern über die Integration DB Hygiene MariaDB Edition (Dienst rs_db_hygiene.purge). Das geht nur, wenn die Integration in Home Assistant installiert und betriebsbereit ist.\n" +
   "Abhilfe: Integration über HACS installieren, in HA einrichten (Einstellungen → Geräte & Dienste) und HA neu starten – auch nach einem Update der Integration.\n" +
   "Bis dahin: Diese Teile werden in jedem Lauf übersprungen und zählen nicht zum Überhang. States löscht die App weiter über recorder.purge_entities.";
 // jeder Status als Chip – grün vollständig, gelb teilweise/nächster Lauf/Ausnahme, rot übersprungen
@@ -7463,7 +7463,7 @@ const LART_TEXT = {
   "vollständig": "vollständig: Dieser Lauf löscht alles außerhalb der Vorhaltezeit.",
   "teilweise": "teilweise: Dieser Lauf löscht nur so viel, wie unter die Obergrenze passt – der Rest folgt in den nächsten Läufen.",
   "nächster Lauf": "nächster Lauf: Passt nicht mehr unter die Obergrenze dieses Laufs – folgt im nächsten Lauf.",
-  "übersprungen": "übersprungen: Die Integration RS DB Hygiene fehlt – dieser Teil wird nicht gelöscht.",
+  "übersprungen": "übersprungen: Die Integration DB Hygiene MariaDB Edition fehlt – dieser Teil wird nicht gelöscht.",
   "Ausnahme": "Ausnahme: Schon der älteste Tag liegt über der Obergrenze – für diesen Lauf einmalig erlaubt.",
 };
 const tageText = d => `${zahl(d)} ${d === 1 ? "Tag" : "Tage"}`;
@@ -7533,10 +7533,10 @@ T.loesch = new LokaleTabelle({
     // Spaltenfolge Summe | States | 5-Min | Attribute | …, Summe inkl. Attribute; im Tab Löschen steht Langzeit vor Events
     blockSpalte("summe", "Summe", "Summe aus States, 5-Min-Statistik, Attributen, Langzeit und Events – Schätzung aus der Analyse (Tagesbasis); vor jedem Paket wird genau nachgezählt. Die Attribute sind eine Obergrenze (bei „teilweise“ höchstens so viele).", 140),
     blockSpalte("states", "Einzelwerte", "Einzelwerte = States: Zeilen in states (recorder.purge_entities)"),
-    blockSpalte("kurz", "5-Min", "Zeilen in statistics_short_term (Integration RS DB Hygiene)", 145),
+    blockSpalte("kurz", "5-Min", "Zeilen in statistics_short_term (Integration DB Hygiene MariaDB Edition)", 145),
     blockSpalte("attr_zeilen", "Attribute", "Attributzeilen, die wegfallen – mit den States oder schon früher, wenn der Attribut-Wert kürzer als die Kurzzeit ist: dann werden sie von den States getrennt und die States bleiben. In der Summe enthalten; aus der Attribut-Analyse, bei „teilweise“ höchstens so viele", 150),
-    blockSpalte("lts", "Langzeit", "Stundenstatistik (Integration RS DB Hygiene)"),
-    blockSpalte("events", "Events", "Events dieses Typs (Integration RS DB Hygiene)"),
+    blockSpalte("lts", "Langzeit", "Stundenstatistik (Integration DB Hygiene MariaDB Edition)"),
+    blockSpalte("events", "Events", "Events dieses Typs (Integration DB Hygiene MariaDB Edition)"),
     // Summe + Überhang = alles Fällige (= Löschmenge sofort)
     blockSpalte("ueberhang", "Überhang (weitere Läufe)", "alles, was dieser Lauf löschen müsste, wegen der Obergrenzen aber in weitere Löschläufe fällt – Summe + Überhang = alles Fällige (Löschmenge sofort); bei „vollständig“ 0", 140),
     { k: "hinweis", titel: "Hinweis", typ: "text", breite: 200, wert: r => r.hinweis || "", zelle: r => esc(r.hinweis || ""), csv: r => r.hinweis || "",
@@ -7574,7 +7574,7 @@ T.laeufe = new LokaleTabelle({
       tip: r => r.ende ? dauerTip(r) : "" },
     { k: "umfang", titel: "Umfang", typ: "text", breite: 120, roh: 1, wert: r => r.nur_regel || I18N.t("alle aktiven Regeln"), zelle: r => esc(r.nur_regel || I18N.t("alle aktiven Regeln")), csv: r => r.nur_regel || "alle" },
     { k: "ausgeloest", titel: "Auslöser", typ: "auswahl", breite: 100, wert: r => r.ausgeloest || "manuell", zelle: r => esc(I18N.t(r.ausgeloest || "manuell")), csv: r => r.ausgeloest || "manuell",
-      hilfe: "manuell = Tab „Löschen“; automatik = aus HA (Knopf, Dienst oder Automation über die Integration RS DB Hygiene)", optionen: () => [["manuell", "manuell"], ["automatik", "automatik"]] },
+      hilfe: "manuell = Tab „Löschen“; automatik = aus HA (Knopf, Dienst oder Automation über die Integration DB Hygiene MariaDB Edition)", optionen: () => [["manuell", "manuell"], ["automatik", "automatik"]] },
     { k: "status", titel: "Ergebnis", typ: "auswahl", breite: 110, wert: r => r.status, csv: r => r.status, optionen: () => Object.keys(LSTATUS).map(x => [x, x]),
       zelle: r => r.status === "fertig" ? I18N.t("fertig") : `<span class="${r.status === "läuft" ? "" : "fehler"}">${esc(I18N.t(r.status))}</span>` },
     { k: "geplant_zeilen", titel: "geplant (Schätzung)", typ: "zahl", n: 1, breite: 140, wert: r => geplantLauf(r), zelle: r => zahl(geplantLauf(r)), csv: r => geplantLauf(r), summe: anzahlSumme(r => geplantLauf(r)),
@@ -7782,12 +7782,12 @@ async function ladeLoeschen() {
     const su = p.summe, gruppen = p.gruppen.map(g => `${zahl(g.entitaeten.length)} × ${g.keep_days}T`).join(", ");
     // was dieser Lauf nicht anfasst
     const na = p.nicht_ausgefuehrt || {};
-    const nicht = (p.stufe_b ? [] : ["5-Min-Statistik, Langzeit und Events – Integration RS DB Hygiene nicht aktiv"]).join(" · ");
+    const nicht = (p.stufe_b ? [] : ["5-Min-Statistik, Langzeit und Events – Integration DB Hygiene MariaDB Edition nicht aktiv"]).join(" · ");
     // Stufe B: Aufträge an rs_db_hygiene.purge
     // je Tabelle nur, was dieser Lauf löscht (zeilen_b_lauf); zeilen_b enthält auch „nächster Lauf“
     const zb = su.zeilen_b_lauf || su.zeilen_b || {}, bAnz = (p.auftraege_b || []).length;
-    const bText = bAnz ? `<div class="sub">Integration RS DB Hygiene (rs_db_hygiene.purge): ${mzahl(su.auftraege_b || 0, "Auftrag", "Aufträge")} von ${zahl(bAnz)} in diesem Lauf
-      ${p.stufe_b ? "" : `<span class="chip warn" title="${esc(INTEGRATION_FEHLT)}">Integration RS DB Hygiene nicht aktiv – wird übersprungen</span>`}</div>` : "";
+    const bText = bAnz ? `<div class="sub">Integration DB Hygiene MariaDB Edition (rs_db_hygiene.purge): ${mzahl(su.auftraege_b || 0, "Auftrag", "Aufträge")} von ${zahl(bAnz)} in diesem Lauf
+      ${p.stufe_b ? "" : `<span class="chip warn" title="${esc(INTEGRATION_FEHLT)}">Integration DB Hygiene MariaDB Edition nicht aktiv – wird übersprungen</span>`}</div>` : "";
     // nur Teile nennen, die etwas löschen; leerer Plan = „nichts zu löschen“
     const teile = [];
     if (su.zeilen_states) teile.push(`Einzelwerte (States) ${zahl(su.zeilen_states)} von ${mzahl(su.entitaeten, "Entität", "Entitäten")} in ${mzahl(su.aufrufe, "Aufruf", "Aufrufen")} von ${p.exakt ? "rs_db_hygiene.purge_states" : "recorder.purge_entities"}${gruppen ? ` (${gruppen})` : ""}`);
@@ -7820,10 +7820,10 @@ async function ladeLoeschen() {
       ${klartextHtml(p.klartext, p.regel_namen)}
       <div class="nur-experte">${p.freigegeben ? `<span class="chip" title="${esc(`Schalter „Löschen freigegeben“: ${SCHALTER_ORT}. Wirkt nach dem Speichern sofort.`)}">Hauptschalter an</span>`
           : `<span class="chip warn" title="${esc(`„Löschen freigegeben“ einschalten: ${SCHALTER_ORT}. Wirkt nach dem Speichern sofort, ohne Neustart der App.`)}">Hauptschalter aus</span>`}
-        <span class="chip${automatik ? "" : " warn"}" title="${esc(`Schalter „Automatik freigegeben“: ${SCHALTER_ORT}. Erlaubt Läufe aus HA (Knopf, Dienst, Automation über die Integration RS DB Hygiene); das Löschen hier im Tab hängt nur am Hauptschalter. Wirkt nach dem Speichern sofort.`)}">Automatik ${automatik ? "an" : "aus"}</span>
+        <span class="chip${automatik ? "" : " warn"}" title="${esc(`Schalter „Automatik freigegeben“: ${SCHALTER_ORT}. Erlaubt Läufe aus HA (Knopf, Dienst, Automation über die Integration DB Hygiene MariaDB Edition); das Löschen hier im Tab hängt nur am Hauptschalter. Wirkt nach dem Speichern sofort.`)}">Automatik ${automatik ? "an" : "aus"}</span>
         <span class="chip">Obergrenze pro Lauf: ${obergrenzeText(p)}</span><span class="chip">purge_keep_days ${tageJahre(p.purge_keep_days)} (Analyse ${zeit(p.analyse_zeit)})</span><span class="chip" title="Die Zahl der Attributzeilen im Plan stammt aus der Attribut-Analyse. Nach einem Lauf bereinigt die App sie selbst; ein Klick auf „Analyse“ rechnet sie ganz neu.">Attribut-Analyse ${zeit(S.status?.attribute?.analyse_zeit)}</span>
         ${p.exakt ? `<span class="chip" title="Gelöscht wird bis zur lokalen Mitternacht – Vorhaltung N Tage = heute plus N volle Kalendertage">Grenze: volle Kalendertage</span>`
-          : p.stufe_b ? `<span class="chip warn" title="Die geladene Integration RS DB Hygiene kennt purge_states noch nicht (ab 0.4.5; nach dem Update ist ein HA-Neustart nötig). Bis dahin gilt „jetzt minus keep_days“.">Grenze: jetzt − keep_days</span>` : ""}</div>
+          : p.stufe_b ? `<span class="chip warn" title="Die geladene Integration DB Hygiene MariaDB Edition kennt purge_states noch nicht (ab 0.4.5; nach dem Update ist ein HA-Neustart nötig). Bis dahin gilt „jetzt minus keep_days“.">Grenze: jetzt − keep_days</span>` : ""}</div>
       <div class="nur-experte"><b>Dieser Lauf:</b> ${laufText}${restText}${su.verschoben ? ` <span class="chip warn">${zahl(su.verschoben)} Entitäten folgen im nächsten Lauf</span>` : ""}</div>
       ${(p.wartet_untergrenze || []).map(w => p.exakt
         ? `<div class="sub" title="Kurzzeit „keine“: gelöscht wird alles vor heute 0:00. Die Zeilen von heute folgen in einem späteren Lauf.">⏳ ${esc(w.regel)}: ${zahl(w.zeilen)} Zeilen von ${mzahl(w.entitaeten, "Entität", "Entitäten")} sind von heute – folgen ab morgen.</div>`
@@ -7832,7 +7832,7 @@ async function ladeLoeschen() {
       ${nicht ? `<div class="stufeb" style="font-size:12px"><b>Nicht in diesem Lauf:</b> ${nicht}</div>` : ""}
       <div class="sub nur-experte"><b>Was gelöscht wird:</b> nur nach aktiven Regeln und nur, was älter ist als deren Vorhaltezeit.
         <b>${WNAME.kurzzeit}</b>: die States über ${p.exakt ? "HAs Purge für Entitäten (rs_db_hygiene.purge_states, bis lokale Mitternacht)" : "recorder.purge_entities"} – ihre nicht mehr benutzten Attribute fallen dabei mit weg, Attribute anderer Entitäten bleiben –,
-        die 5-Min-Statistik über die Integration RS DB Hygiene. <b>${WNAME.langzeit}</b> und <b>${EV_NAME}</b> ebenfalls über die Integration.
+        die 5-Min-Statistik über die Integration DB Hygiene MariaDB Edition. <b>${WNAME.langzeit}</b> und <b>${EV_NAME}</b> ebenfalls über die Integration.
         <b>Was HA selbst löscht:</b> States, Attribute, 5-Min-Statistik und Events älter als purge_keep_days (${tageJahre(p.purge_keep_days)}) beim Purge des Recorders (auto_purge bzw. recorder.purge);
         eine längere Kurzzeit wirkt deshalb hier nicht. Die Langzeitstatistik löscht HA nie.
         Nicht umkehrbar – bei Bedarf vorher ein HA-Backup mit Datenbank anlegen.</div>

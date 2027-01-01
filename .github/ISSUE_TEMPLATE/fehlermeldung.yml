@@ -1,5 +1,5 @@
 name: Fehlermeldung / Bug report
-description: Einen Fehler im RS DB Hygiene Manager melden / Report a bug in RS DB Hygiene Manager
+description: Einen Fehler im DB Hygiene MariaDB Edition melden / Report a bug in DB Hygiene MariaDB Edition
 labels: ["bug"]
 body:
   - type: markdown

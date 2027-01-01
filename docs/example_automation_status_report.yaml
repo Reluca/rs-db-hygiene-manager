@@ -1,4 +1,4 @@
-# RS DB Hygiene Manager – example automation "Status report" / Beispiel-Automation „Statusbericht“
+# DB Hygiene MariaDB Edition – example automation "Status report" / Beispiel-Automation „Statusbericht“
 #
 # EN: Sends the status report by mail every Sunday at 05:30, after the deletion run (00:30) and the repack (04:00).
 #     The app builds the complete mail (subject, text, HTML) in the system language of Home Assistant (German for de,
@@ -10,18 +10,18 @@
 #     Für einen täglichen Bericht die Bedingung mit dem Wochentag entfernen.
 #
 # Requirements / Voraussetzungen
-#   EN: App and integration RS DB Hygiene Manager 0.7.1 or newer. SMTP integration (Settings → Devices & services → Add
+#   EN: App and integration DB Hygiene MariaDB Edition 0.7.1 or newer. SMTP integration (Settings → Devices & services → Add
 #       integration → SMTP); it creates one notify entity per recipient. Replace the placeholder notify.recipient below.
 #       Action smtp.send_message (HA 2026.8 or newer): https://www.home-assistant.io/actions/smtp.send_message/
-#   DE: App und Integration RS DB Hygiene Manager ab 0.7.1. SMTP-Integration (Einstellungen → Geräte & Dienste → Integration
+#   DE: App und Integration DB Hygiene MariaDB Edition ab 0.7.1. SMTP-Integration (Einstellungen → Geräte & Dienste → Integration
 #       hinzufügen → SMTP); sie legt je Empfänger eine notify-Entität an. Unten den Platzhalter notify.recipient ersetzen.
 #       Aktion smtp.send_message (ab HA 2026.8): https://www.home-assistant.io/actions/smtp.send_message/
 #
 # Entity IDs / Entity-IDs
 #   EN: From integration 0.7.1 fixed: sensor.rs_db_hygiene_status. Older installations may use another ID
-#       (e.g. sensor.rs_db_hygiene_manager_status) – check the device RS DB Hygiene Manager and replace it below.
+#       (e.g. sensor.rs_db_hygiene_manager_status) – check the device DB Hygiene MariaDB Edition and replace it below.
 #   DE: Ab Integration 0.7.1 fest: sensor.rs_db_hygiene_status. Ältere Installationen haben ggf. eine andere ID
-#       (z. B. sensor.rs_db_hygiene_manager_status) – am Gerät RS DB Hygiene Manager nachsehen und unten ersetzen.
+#       (z. B. sensor.rs_db_hygiene_manager_status) – am Gerät DB Hygiene MariaDB Edition nachsehen und unten ersetzen.
 #
 # Privacy / Datenschutz
 #   EN: The mail content reaches your mail provider. The mail never lists entities (counts and links only).
@@ -34,7 +34,7 @@
 #
 # EN: The report lives only in the variable b of this run – never in a sensor attribute (it would end up in the recorder database).
 # DE: Der Bericht liegt nur in der Variable b dieses Laufs – nie in einem Sensor-Attribut (das landete sonst in der Recorder-Datenbank).
-alias: RS DB Hygiene – Status report
+alias: DB Hygiene MariaDB Edition – Status report
 description: Weekly status report by mail (Sunday 05:30) / Wöchentlicher Statusbericht per Mail (sonntags 05:30)
 mode: single
 max_exceeded: silent
@@ -93,8 +93,8 @@ actions:
           entity_id: notify.recipient        # EN: placeholder / DE: Platzhalter
         data:
           title: >-
-            {{ 'RS DB Hygiene Manager – Statusbericht nicht erstellt' if sprache == 'de'
-               else 'RS DB Hygiene Manager – status report not created' }}
+            {{ 'DB Hygiene MariaDB Edition – Statusbericht nicht erstellt' if sprache == 'de'
+               else 'DB Hygiene MariaDB Edition – status report not created' }}
           message: >-
             {{ 'Der Statusbericht konnte nicht erstellt werden. Die Ursache steht im Trace dieser Automation und im Protokoll von Home Assistant. Häufige Ursachen: App nicht gestartet oder nicht erreichbar, Zeitüberschreitung, ungültiger Parameter, App oder Integration älter als 0.7.1.'
                if sprache == 'de' else

@@ -1,4 +1,4 @@
-"""Verbindung zur App „RS DB Hygiene Manager“: Status abfragen (30 s, im Lauf 5 s) und Befehle senden."""
+"""Verbindung zur App „DB Hygiene MariaDB Edition“: Status abfragen (30 s, im Lauf 5 s) und Befehle senden."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -87,11 +87,11 @@ class DbhCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 # Einzelner Aussetzer – letzten Stand behalten, als veraltet markieren
                 if self.veraltet_seit is None:
                     self.veraltet_seit = time.time()
-                _LOGGER.warning("RS DB Hygiene: %s (Fehlschlag %d von %d, letzter Stand bleibt)", text, self.fehler_in_folge, FEHLER_BIS_UNVERFUEGBAR)
+                _LOGGER.warning("DB Hygiene MariaDB Edition: %s (Fehlschlag %d von %d, letzter Stand bleibt)", text, self.fehler_in_folge, FEHLER_BIS_UNVERFUEGBAR)
                 return {**self.data, "veraltet_seit": self.veraltet_seit, "veraltet_grund": text}
             raise UpdateFailed(f"{text} ({self.fehler_in_folge} Fehlschläge in Folge)") from e
         if self.fehler_in_folge:
-            _LOGGER.info("RS DB Hygiene: App wieder erreichbar nach %d Fehlschlag/-schlägen", self.fehler_in_folge)
+            _LOGGER.info("DB Hygiene MariaDB Edition: App wieder erreichbar nach %d Fehlschlag/-schlägen", self.fehler_in_folge)
         self.fehler_in_folge, self.veraltet_seit = 0, None
         ereignis = bruecke.lauf_beendet(self.data, d)
         if ereignis:

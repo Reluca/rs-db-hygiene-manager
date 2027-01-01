@@ -1,4 +1,4 @@
-"""RS DB Hygiene Manager – Web-Oberfläche (Ingress) und Nachtlauf.
+"""DB Hygiene MariaDB Edition – Web-Oberfläche (Ingress) und Nachtlauf.
 
 Löschlauf Stufe A: Kurzzeit-States per recorder.purge_entities, nur manuell und nur mit Hauptschalter
 (loeschen.py). Die App selbst schreibt nie in die HA-Datenbank; sie ist nur lesend eingebunden.
@@ -424,7 +424,7 @@ SCHLUESSEL = {"wert": None}     # Zugang der Integration, beim Start aus /data g
 @web.middleware
 async def nur_ingress(request, handler):
     if request.path.startswith("/api/auto/"):
-        # Integration RS DB Hygiene aus HA Core: nur mit Schlüssel, unabhängig von der Adresse
+        # Integration DB Hygiene MariaDB Edition aus HA Core: nur mit Schlüssel, unabhängig von der Adresse
         if not SCHLUESSEL["wert"] or not automatik.zugang_ok(request, SCHLUESSEL["wert"]):
             return web.Response(status=403, text="Schlüssel fehlt oder falsch")
     elif request.remote not in ERLAUBT:
@@ -1523,7 +1523,7 @@ async def regeln_wiederherstellen(request):
 
 async def regeln_export(_request):
     daten = rg.lade(REGELN, VORLAGE)
-    inhalt = {"_export": {"app": "RS DB Hygiene Manager", "zeit": time.strftime("%Y-%m-%d %H:%M:%S")}, **daten}
+    inhalt = {"_export": {"app": "DB Hygiene MariaDB Edition", "zeit": time.strftime("%Y-%m-%d %H:%M:%S")}, **daten}
     name = f"rs_db_hygiene_regeln_{time.strftime('%Y-%m-%d')}.json"
     return web.Response(text=json.dumps(inhalt, ensure_ascii=False, indent=1), content_type="application/json", charset="utf-8",
                         headers={"Content-Disposition": f"attachment; filename={name}"})
@@ -1888,13 +1888,13 @@ async def lts_loeschen(request):
     token = os.environ.get("SUPERVISOR_TOKEN")
     gruende = []
     if not frei:
-        gruende.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → RS DB Hygiene Manager → Konfiguration); wirkt nach dem Speichern sofort, ohne Neustart der App.")
+        gruende.append("Hauptschalter aus: „Löschen freigegeben“ einschalten (Einstellungen → Apps → DB Hygiene MariaDB Edition → Konfiguration); wirkt nach dem Speichern sofort, ohne Neustart der App.")
     if Z.job:
         gruende.append(f"Es läuft bereits: {JOBNAMEN.get(Z.job.get('art'), Z.job.get('art'))}.")
     if not token:
         gruende.append("Kein Zugang zur HA-API (SUPERVISOR_TOKEN fehlt).")
     if not gruende and not await asyncio.to_thread(_integration_da):
-        gruende.append("Die Integration RS DB Hygiene ist nicht aktiv – Statistiken lassen sich nur über sie löschen.")
+        gruende.append("Die Integration DB Hygiene MariaDB Edition ist nicht aktiv – Statistiken lassen sich nur über sie löschen.")
     schema = await asyncio.to_thread(_schema_befund)
     if schema.get("befund"):
         gruende.append(schema["befund"]["text"])

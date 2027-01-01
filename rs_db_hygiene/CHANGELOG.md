@@ -4,6 +4,13 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 1.0.0 – DB Hygiene MariaDB Edition (App und Integration)
+
+- Eigenständige Ausgabe mit eigenem Namen und eigener Versionszählung ab 1.0.0. Inhaltlich auf dem Stand 0.7.6b5.3.
+- Technische Kennungen (`rs_db_hygiene`), Regeln, Einstellungen und Entitäts-IDs bleiben. Original und Edition lassen sich nicht gleichzeitig installieren.
+- Die Integration wird als benutzerdefiniertes Repository installiert, nicht über den Marketplace-Eintrag des Originals.
+- Fehlermeldungen gehen an das Repository dieser Ausgabe.
+
 ## 0.7.6b5.3 (Beta, Fork) – App; Integration nur geänderte Links
 
 - Einfache Ansicht als Startansicht: Übersicht, Vorschläge, Löschen, Hilfe; alle übrigen Reiter über „Expertenansicht“.

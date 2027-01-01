@@ -1109,7 +1109,7 @@ def vorschlaege(pl, bestand, hist, ktx, config, ignoriert=(), ziel=None):
               f"mindestens {ATTR_PROGNOSE_MIN / 1e6:.0f} MB im Prognosezeitraum",
               f"größte: {top}",
               "setzt nur den Attribut-Wert – Kurzzeit und Langzeit bleiben unverändert, die States werden nicht gelöscht; die Attribute werden nach der "
-              "Frist von den States getrennt (braucht die Integration RS DB Hygiene ab 0.5.6b9)",
+              "Frist von den States getrennt (braucht die Integration DB Hygiene MariaDB Edition ab 0.5.6b9)",
               "ausgenommen: Entitäten mit eigenem Attribut-Wert in einer Regel und Schutz-Regeln mit „Attribute mitschützen“"]
         neu("attribute:gross", "attribute", "Attribute mit großem Zuwachs", "entity", ids, None, gr,
             f"Attribute groß – A {rg.anzeige(at)}", "Empfehlung des RS DB HM: Attribute mit großem Zuwachs früher von den States trennen",
