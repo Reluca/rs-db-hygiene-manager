@@ -359,6 +359,26 @@ def event_tage(daten, typ, purge_keep_days):
     return event_regel(daten, typ, purge_keep_days)["tage"]
 
 
+def ha_standard_an_recorder(daten, tage):
+    """Startregeln: HA:standard folgt der Recorder-Aufbewahrung. tage = None (nicht erkennbar) → passiv, damit ohne
+    eigene Regel nichts gelöscht wird."""
+    regeln = []
+    for r in daten.get("regeln") or []:
+        if r.get("id") == HA_STANDARD_ID:
+            r = {**r, "aktiv": False} if tage is None else {**r, "kurzzeit": f"{int(tage)}d"}
+        regeln.append(r)
+    return {**daten, "regeln": regeln}
+
+
+def ha_standard_kuerzer(daten, tage):
+    """Kurzzeit der aktiven Regel HA:standard in Tagen, wenn sie kürzer ist als die Recorder-Aufbewahrung, sonst None."""
+    r = next((r for r in daten.get("regeln") or [] if r.get("id") == HA_STANDARD_ID), None)
+    if not r or not r.get("aktiv") or tage is None:
+        return None
+    k = in_tagen(r.get("kurzzeit"))
+    return k if k is not None and k < int(tage) else None
+
+
 def lade(pfad, vorlage=None):
     if not os.path.exists(pfad) and vorlage and os.path.exists(vorlage):
         with open(vorlage, encoding="utf-8") as f:
@@ -383,7 +403,8 @@ def speichere(pfad, daten):
 SICHERUNGEN_BEHALTEN = 10
 _SICHERUNG = re.compile(r"^regeln_\d{8}_\d{6}_([a-z]+?)(\d*)\.json$")
 GRUENDE = {"zuruecksetzen": "vor Zurücksetzen", "wiederherstellen": "vor Wiederherstellen", "import": "vor Import",
-           "regelcheck": "vor Regelwerk-Check", "vorlage": "vor Vorlage"}
+           "regelcheck": "vor Regelwerk-Check", "vorlage": "vor Vorlage",
+           "angleichen": "vor Angleichen"}
 
 
 def kennzahlen(daten, vorlage=None):

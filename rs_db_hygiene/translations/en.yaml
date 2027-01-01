@@ -40,13 +40,22 @@ configuration:
     description: Maximum duration of a single analysis query, 120 to 3600, default 120. Raise it if the analysis stops with MariaDB error 1969.
   analyse_nachts:
     name: Daily analysis
-    description: "Runs the analysis once a day at the configured time. Switched off, it only runs at the push of a button."
+    description: "Runs the analysis at the set time on the selected weekdays. When off it only runs on demand."
   analyse_uhrzeit:
-    name: Time of the daily analysis
+    name: Analysis time
     description: "Format HH:MM, default 23:55. The daily values of the charts count for the day the analysis starts."
+  analyse_tage:
+    name: Analysis weekdays
+    description: "Nothing selected means every day (mo, di, mi, do, fr, sa, so = Monday to Sunday)."
   attribut_analyse_nachts:
-    name: Attribute analysis with the daily analysis
-    description: "Reads all states for the attributes after the analysis. This takes long on large databases; switched off, it only runs at the push of a button."
+    name: Scheduled attribute analysis
+    description: "Reads all states for the attributes; this takes long on large databases. When off it only runs on demand."
+  attribut_analyse_uhrzeit:
+    name: Own time of the attribute analysis
+    description: "Format HH:MM. Without an own time and weekdays it starts right after the analysis."
+  attribut_analyse_tage:
+    name: Own weekdays of the attribute analysis
+    description: "Nothing selected: it follows the analysis. With an own time or own weekdays it runs independently."
   db_pfad:
     name: Path of the recorder database
     description: Opened read-only.

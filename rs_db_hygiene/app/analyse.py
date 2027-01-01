@@ -515,6 +515,17 @@ def _recorder_block(text, basis, pfad, erg):
     return re.sub(r"^", "  ", _lies(datei), flags=re.M) + "\n", datei   # wie ein eingerückter Block lesen
 
 
+def recorder_aufbewahrung(recorder):
+    """Tage, die der Recorder erkennbar aufbewahrt, sonst None (Datei nicht auswertbar, oder HA löscht selbst nicht
+    und purge_keep_days fehlt – dann bleibt alles liegen)."""
+    if recorder.get("unklar"):
+        return None
+    if not recorder.get("auto_purge", True) and "purge_keep_days" not in recorder.get("gesetzt", []):
+        return None
+    tage = int(recorder.get("purge_keep_days") or 0)
+    return tage if tage >= 1 else None
+
+
 def lies_recorder(config_pfad):
     """Recorder-Einstellungen aus der configuration.yaml oder einem Paket (`homeassistant: packages:`);
     fehlende Einträge = HA-Standard (purge_keep_days 10, auto_purge und auto_repack an, db_url = SQLite
@@ -525,7 +536,7 @@ def lies_recorder(config_pfad):
     für die Erkennung von Änderungen). „include“ ist die Datei mit dem Block, wenn es nicht die configuration.yaml ist.
     """
     erg = {"purge_keep_days": 10, "auto_purge": True, "auto_repack": True, "db_url": None,
-           "gesetzt": [], "block": False, "include": None, "quelle": None, "dateien": [config_pfad]}
+           "unklar": False, "gesetzt": [], "block": False, "include": None, "quelle": None, "dateien": [config_pfad]}
     basis = os.path.dirname(config_pfad)
     try:
         text = _lies(config_pfad)
@@ -534,8 +545,11 @@ def lies_recorder(config_pfad):
             treffer = next((t for paket in _pakete(text, basis, config_pfad, erg)
                             if (t := _recorder_block(*paket, erg)) is not None), None)
     except (OSError, UnicodeDecodeError):
+        erg["unklar"] = True
         return erg
     if treffer is None:
+        # Schlüssel vorhanden, aber nicht auswertbar (z. B. Wert in derselben Zeile)
+        erg["unklar"] = bool(re.search(r"^recorder:", text, re.M))
         return erg
     inhalt, datei = treffer
     erg["block"] = True

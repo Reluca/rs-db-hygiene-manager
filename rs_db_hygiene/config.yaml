@@ -1,5 +1,5 @@
 name: DB Hygiene MariaDB Edition
-version: "1.0.0"
+version: "1.1.0"
 slug: rs_db_hygiene
 # Die Beschreibung lässt sich in HA nicht übersetzen (translations/ gilt nur für Optionen und Ports) – deshalb englisch
 description: >-
@@ -46,7 +46,9 @@ options:
   mariadb_timeout_s: 120
   analyse_nachts: true
   analyse_uhrzeit: "23:55"
+  analyse_tage: []
   attribut_analyse_nachts: true
+  attribut_analyse_tage: []
   db_pfad: /homeassistant/home-assistant_v2.db
   loeschen_freigegeben: false
   loeschen_max_zeilen: 5000000
@@ -71,10 +73,16 @@ schema:
   db_analyse_passwort: password?
   mariadb_batch_size: int(100,10000)?
   mariadb_timeout_s: int(120,3600)?
-  # Tägliche Analyse: Ein/Aus, Uhrzeit (HH:MM) und ob die Attribut-Analyse folgt
+  # Zeitpläne: Analyse und Attribut-Analyse je Ein/Aus, Wochentage (leer = jeden Tag) und Uhrzeit (HH:MM).
+  # Ohne eigene Wochentage und Uhrzeit folgt die Attribut-Analyse der Analyse.
   analyse_nachts: bool?
   analyse_uhrzeit: match(^([01][0-9]|2[0-3]):[0-5][0-9]$)?
+  analyse_tage:
+    - list(mo|di|mi|do|fr|sa|so)?
   attribut_analyse_nachts: bool?
+  attribut_analyse_uhrzeit: match(^([01][0-9]|2[0-3]):[0-5][0-9]$)?
+  attribut_analyse_tage:
+    - list(mo|di|mi|do|fr|sa|so)?
   db_pfad: str
   # Hauptschalter: ohne ihn ruft die App keinen Löschdienst auf
   loeschen_freigegeben: bool

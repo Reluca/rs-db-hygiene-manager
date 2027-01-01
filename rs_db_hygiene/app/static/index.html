@@ -104,8 +104,8 @@ a { color: var(--accent); }
 header { --kopf-h: calc(34px * 1.2); --logo-h: 64px; padding: 12px 20px 22px; display: flex; flex-wrap: nowrap; gap: 16px; align-items: flex-start; justify-content: space-between; }
 h1 { margin: 0; line-height: 0; flex: none; }
 .kopf-logo { height: var(--logo-h); width: auto; display: block; }
-.kopf-logo .lg-t { fill: #5c0000; }   /* Schrift im Rot des Piktogramms */
-@media (prefers-color-scheme: dark) { .kopf-logo .lg-t { fill: #d32f2f; } }   /* kräftiges Dunkelrot (ca. 3,7 : 1 auf #111418); #5c0000 hätte nur ca. 1,3 : 1, bis dahin #ff7b7b */
+.kopf-logo .lg-t { fill: #0F2D40; }   /* Schrift im Dunkelblau des Icons */
+@media (prefers-color-scheme: dark) { .kopf-logo .lg-t { fill: #F7F4EC; } }
 .kopf-titel { min-width: 0; display: flex; align-items: center; }
 .kopf-fehler { margin: 0 20px; }   /* nur bei einem Fehler gefüllt; leer ohne Höhe und ohne Abstand */
 .kopf-fehler:not(:empty) { margin-bottom: 10px; }
@@ -113,17 +113,17 @@ h1 { margin: 0; line-height: 0; flex: none; }
 /* im Stil der Kacheln (Oberkante in voller Farbe, Fläche getönt), aber kräftiger im Rot der Kachelzeile „Bestand“;
    rechts bündig mit den Kacheln (beide am rechten Seitenrand, 20 px)
    oben und unten bündig mit dem Logo */
-#btnAnalyse { --knopf-h: max(var(--kopf-h), 40px); width: calc(2 * var(--knopf-h) + 40px); height: var(--logo-h); padding: 0 4px; flex: none; position: relative;
+#btnAnalyse, #btnAttribute { --knopf-h: max(var(--kopf-h), 40px); width: calc(2 * var(--knopf-h) + 40px); height: var(--logo-h); padding: 0 4px; flex: none; position: relative;
   font-size: 12.5px; line-height: 1.15; font-weight: 700; text-align: center; color: #fff; border-radius: 8px;
   background: color-mix(in srgb, var(--zf-ist) 62%, var(--panel)); border: 1px solid color-mix(in srgb, var(--bad) 55%, var(--line)); border-top: 3px solid var(--bad); }   /* Rahmen signalrot, wie die Kacheln: oben kräftig, seitlich und unten schmal und gedämpft */
-#btnAnalyse:hover:not(:disabled), #btnAnalyse:focus-visible { background: color-mix(in srgb, var(--zf-ist) 82%, var(--panel)); outline: none; }
+#btnAnalyse:hover:not(:disabled), #btnAnalyse:focus-visible, #btnAttribute:hover:not(:disabled), #btnAttribute:focus-visible { background: color-mix(in srgb, var(--zf-ist) 82%, var(--panel)); outline: none; }
 /* Markierung oben rechts, wenn eine Analyse veraltet ist (Grund im Tooltip) – gelb, damit sie auf dem Rot auffällt */
-#btnAnalyse.alt::after { content: "!"; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%;
+#btnAnalyse.alt::after, #btnAttribute.alt::after { content: "!"; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%;
   background: #f5c400; color: #1d2330; border: 2px solid var(--bg); font-size: 11px; line-height: 16px; font-weight: 800; }
 /* Knopf „Analyse starten“ im Design des Reiters Analyse – Marken-Rot statt Signalrot, Fläche und Rand wie ein aktiver
    Reiter. Überschreibt die ältere Gestaltung (Kachel-Rot) darüber. */
-#btnAnalyse { background: var(--panel); color: var(--zf-ana-fg); border: 1px solid var(--reiter-rand); border-top: 3px solid var(--zf-ana); }
-#btnAnalyse:hover:not(:disabled), #btnAnalyse:focus-visible { background: color-mix(in srgb, var(--zf-ana) 14%, var(--panel)); }
+#btnAnalyse, #btnAttribute { background: var(--panel); color: var(--zf-ana-fg); border: 1px solid var(--reiter-rand); border-top: 3px solid var(--zf-ana); }
+#btnAnalyse:hover:not(:disabled), #btnAnalyse:focus-visible, #btnAttribute:hover:not(:disabled), #btnAttribute:focus-visible { background: color-mix(in srgb, var(--zf-ana) 14%, var(--panel)); }
 .kopf-job { display: flex; align-items: center; gap: 10px; flex: none; }
 /* Knopf „Hinweise (n)“ links neben „Analyse starten“ – nur sichtbar, wenn Vorlauf-Warnungen quittiert sind;
    gleiche Größe wie „Analyse starten“, Oberkante gelb (Hinweis, keine Aktion der Analyse) */
@@ -167,7 +167,7 @@ h2 { font-size: 12px; margin: 0 0 6px; font-weight: 600; color: var(--muted); te
 .banner.grau { background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
 /* Verbindungswächter – rotes Banner, ändernde Knöpfe gesperrt; Kennung Beta/Version neben der Überschrift */
 .banner.offline { background: color-mix(in srgb, var(--bad) 22%, var(--panel)); color: var(--text); border: 1px solid var(--bad); }
-body.offline #btnAnalyse, body.offline #lStart, body.offline #dlg button.primaer, body.offline .schalter,
+body.offline #btnAnalyse, body.offline #btnAttribute, body.offline #lStart, body.offline #dlg button.primaer, body.offline .schalter,
 body.offline [data-hoch], body.offline .massen button { opacity: .45; pointer-events: none; }
 .kennung { margin-left: 10px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 400; white-space: nowrap; flex: none;   /* Größe wie die Label-Chips */
   background: var(--chip); color: var(--muted); border: 1px solid var(--line); }
@@ -689,7 +689,7 @@ html:not(.einfach) .nur-einfach { display: none !important; }
 html.einfach .nur-experte, html.einfach #raster, html.einfach main > .leiste, html.einfach #attrChipZeile,
 html.einfach #tabs button:not([data-tab="start"], [data-tab="opt"], [data-tab="loeschen"], [data-tab="hilfe"]),
 html.einfach #optPareto, html.einfach #massenOpt, html.einfach [data-leiste="opt"], html.einfach #trefferOpt, html.einfach #tab-opt .tabelle, html.einfach #optText, html.einfach .blaettern, html.einfach #lTabLeiste, html.einfach #trefferLoesch,
-html.einfach #tab-loeschen .tabelle, html.einfach.schritt-analyse #btnAnalyse { display: none !important; }
+html.einfach #tab-loeschen .tabelle, html.einfach.schritt-analyse #btnAnalyse, html.einfach.schritt-analyse #btnAttribute { display: none !important; }
 .hinweise > summary { margin: 0 20px 8px; cursor: pointer; color: var(--warn); }
 html:not(.einfach) .hinweise > summary { display: none; }
 .klartext { border: 2px solid var(--bad); border-radius: 8px; padding: 8px 12px; background: color-mix(in srgb, var(--bad) 8%, var(--panel)); }
@@ -1060,8 +1060,8 @@ html.rs-aura {
 html.rs-aura body { background: var(--a-grund); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 /* Kopf: Logo, Versions-Chip, Kopfknöpfe */
 html.rs-aura .kennung, html.rs-aura .kennung.beta { border: 0; border-radius: 999px; background: var(--gewoelbt); box-shadow: var(--erhaben-klein); color: var(--muted); font-weight: 500; padding: 1px 9px; }
-html.rs-aura header button, html.rs-aura #btnAnalyse { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben); color: var(--text); }
-html.rs-aura #btnAnalyse:hover:not(:disabled), html.rs-aura #btnAnalyse:focus-visible { background: var(--a-grund); box-shadow: var(--vertieft); }
+html.rs-aura header button, html.rs-aura #btnAnalyse, html.rs-aura #btnAttribute { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben); color: var(--text); }
+html.rs-aura #btnAnalyse:hover:not(:disabled), html.rs-aura #btnAnalyse:focus-visible, html.rs-aura #btnAttribute:hover:not(:disabled), html.rs-aura #btnAttribute:focus-visible { background: var(--a-grund); box-shadow: var(--vertieft); }
 html.rs-aura #btnQuittiert { border: 0; border-radius: 14px; background: var(--gewoelbt); box-shadow: var(--erhaben); color: var(--text); }
 html.rs-aura #btnQuittiert:hover:not(:disabled), html.rs-aura #btnQuittiert:focus-visible { background: var(--a-grund); box-shadow: var(--vertieft); }
 /* Kachelraster ohne Farbmarkierungen */
@@ -1173,28 +1173,10 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
 </head>
 <body>
 <!-- Wartesignal, sichtbar bis die ersten Tabellen geladen sind (ohne JavaScript-Abhängigkeit sichtbar; JS blendet aus) -->
-<div id="warten" role="status" aria-live="polite"><div class="w-bild"><svg viewBox="10 10 180 180" aria-hidden="true">
-    <rect x="10" y="10" width="180" height="180" rx="36" fill="#5c0000"/>
-    <path d="M40 92 L95 42 L150 92 V160 H40 Z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>
-    <path d="M56 102 v38 a20 6 0 0 0 40 0 v-38 z" fill="#fff"/>
-    <path d="M56 121 a20 6 0 0 0 40 0" fill="none" stroke="#5c0000" stroke-width="2.5"/>
-    <ellipse cx="76" cy="102" rx="20" ry="6" fill="#ffd1d1"/>
-    <path d="M112 108 L122 118 L132 108 M112 124 L122 134 L132 124 M112 140 L122 150 L132 140" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="163" y="54" text-anchor="middle" font-weight="600" font-size="24" fill="#fff" font-family="system-ui, sans-serif">RS</text>
-  </svg></div><div class="w-text">please wait<i>.</i><i>.</i><i>.</i></div></div>
+<div id="warten" role="status" aria-live="polite"><div class="w-bild"><svg viewBox="8 8 240 240" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#0F2D40"/><path d="M52 82 v114 a60.0 20.400000000000002 0 0 0 120 0 v-114 z" fill="#F9A11B"/><path d="M52 120.0 a60.0 20.400000000000002 0 0 0 120 0" fill="none" stroke="#0F2D40" stroke-width="8"/><path d="M52 158.0 a60.0 20.400000000000002 0 0 0 120 0" fill="none" stroke="#0F2D40" stroke-width="8"/><ellipse cx="112.0" cy="82" rx="60.0" ry="20.4" fill="#F7F4EC"/><path d="M194 44 Q201.48 70.52 228 78 Q201.48 85.48 194 112 Q186.52 85.48 160 78 Q186.52 70.52 194 44 z" fill="#F7F4EC"/><path d="M208 118 Q211.96 132.04 226 136 Q211.96 139.96 208 154 Q204.04 139.96 190 136 Q204.04 132.04 208 118 z" fill="#FF6A13"/><path d="M160 30 Q163.08 40.92 174 44 Q163.08 47.08 160 58 Q156.92 47.08 146 44 Q156.92 40.92 160 30 z" fill="#F7F4EC"/></svg></div><div class="w-text">please wait<i>.</i><i>.</i><i>.</i></div></div>
 <header>
-  <div class="kopf-titel"><h1><svg class="kopf-logo" viewBox="8 8 484 184" role="img" aria-label="DB Hygiene MariaDB Edition"><title>DB Hygiene MariaDB Edition</title>
-    <rect x="10" y="10" width="180" height="180" rx="36" fill="#5c0000"/>
-    <path d="M40 92 L95 42 L150 92 V160 H40 Z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>
-    <path d="M56 102 v38 a20 6 0 0 0 40 0 v-38 z" fill="#fff"/>
-    <path d="M56 121 a20 6 0 0 0 40 0" fill="none" stroke="#5c0000" stroke-width="2.5"/>
-    <ellipse cx="76" cy="102" rx="20" ry="6" fill="#ffd1d1"/>
-    <path d="M112 108 L122 118 L132 108 M112 124 L122 134 L132 124 M112 140 L122 150 L132 140" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="163" y="54" text-anchor="middle" font-weight="600" font-size="24" fill="#fff">RS</text>
-    <text class="lg-t" x="212" y="96" font-weight="600" font-size="50">DB Hygiene</text>
-    <text class="lg-t" x="213" y="152" font-weight="400" font-size="44">Manager</text>
-  </svg></h1><span id="kennung" class="kennung" hidden></span></div>
-  <div class="kopf-job"><button id="btnAnsicht">Expertenansicht</button><button id="btnQuittiert" hidden></button><button id="btnAnalyse" aria-label="Analyse starten" data-en="Start analysis">Analyse<br>starten</button></div>
+  <div class="kopf-titel"><h1><svg class="kopf-logo" viewBox="0 0 760 256" role="img" aria-label="DB Hygiene MariaDB Edition"><title>DB Hygiene MariaDB Edition</title><rect x="8" y="8" width="240" height="240" rx="56" fill="#0F2D40"/><path d="M52 82 v114 a60.0 20.400000000000002 0 0 0 120 0 v-114 z" fill="#F9A11B"/><path d="M52 120.0 a60.0 20.400000000000002 0 0 0 120 0" fill="none" stroke="#0F2D40" stroke-width="8"/><path d="M52 158.0 a60.0 20.400000000000002 0 0 0 120 0" fill="none" stroke="#0F2D40" stroke-width="8"/><ellipse cx="112.0" cy="82" rx="60.0" ry="20.4" fill="#F7F4EC"/><path d="M194 44 Q201.48 70.52 228 78 Q201.48 85.48 194 112 Q186.52 85.48 160 78 Q186.52 70.52 194 44 z" fill="#F7F4EC"/><path d="M208 118 Q211.96 132.04 226 136 Q211.96 139.96 208 154 Q204.04 139.96 190 136 Q204.04 132.04 208 118 z" fill="#FF6A13"/><path d="M160 30 Q163.08 40.92 174 44 Q163.08 47.08 160 58 Q156.92 47.08 146 44 Q156.92 40.92 160 30 z" fill="#F7F4EC"/><text class="lg-t" x="280" y="118" font-weight="600" font-size="80">DB Hygiene</text><text class="lg-t" x="282" y="200" font-weight="400" font-size="60">MariaDB Edition</text></svg></h1><span id="kennung" class="kennung" hidden></span></div>
+  <div class="kopf-job"><button id="btnAnsicht">Expertenansicht</button><button id="btnQuittiert" hidden></button><button id="btnAttribute" aria-label="Attribut-Analyse starten" data-en="Start attribute analysis">Attribut-<br>Analyse</button><button id="btnAnalyse" aria-label="Analyse starten" data-en="Start analysis">Analyse<br>starten</button></div>
 </header>
 <div class="sub kopf-fehler" id="stand"></div>
 <!-- Verbindungswächter -->
@@ -1307,7 +1289,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
       <details open id="h-start"><summary>2. Erste Schritte</summary>
         <p>Neu hier? Zuerst Home Assistant und die App einrichten: <a class="hverweis" href="#h-faq-erstinbetrieb">FAQ: Erstinbetriebnahme</a>. In der App-GUI:</p>
         <ol>
-          <li><b>Analyse starten</b> (Knopf oben rechts): liest die Kennzahlen ein (ca. 1 min) und danach die Attribute (ca. 2–10 min).</li>
+          <li><b>Analyse starten</b> (Knopf oben rechts): liest die Kennzahlen ein. <b>Attribut-Analyse</b> (Knopf daneben) liest alle States für die Attribute – das dauert deutlich länger, bei großen Datenbanken viele Stunden. Beide lassen sich in der App-Konfiguration getrennt nach Wochentagen und Uhrzeit planen.</li>
           <li><b>Kachelraster ansehen:</b> <i>Bestand</i> (was liegt heute in der DB), <i>Löschmenge sofort</i> (was die aktiven Regeln jetzt löschen würden), <i>Prognose</i> (wie groß die DB im Dauerbetrieb wird). Ein Klick auf die Kachel Daten gesamt / Prognose öffnet den Verlauf „Zuwachs-Prognose der DB“: die bisherige Größe und die Prognosen für aktive Regeln, alle Regeln und ohne Regeln. Daten gesamt / Bestand öffnet den Zuwachs pro Tag über alle Entitäten.<br>Die kleine Linie in den Kacheln der Zeile <i>Bestand</i> zeigt den Verlauf der letzten 30 abgeschlossenen Tage bis gestern; der laufende Tag zählt nicht mit (je Tag der Stand der täglichen Analyse, Vorgabe 23:55; Maus darüber: Wert, Minimum, Maximum).</li>
           <li><b>Tab Entitäten:</b> für den ersten Überblick nach „Zuwachs“ (Zeilen je Tag) sortieren. Ganz oben stehen die größten Schreiber; dort lohnen sich Regeln.</li>
           <li><b>Tab Empfehlungen:</b> Die App schlägt Regeln vor; „Übernehmen …“ legt sie passiv an. Hinweise zum Vorgehen: <a class="hverweis" href="#h-faq-reihenfolge">In welcher Reihenfolge lege ich Regeln an?</a></li>
@@ -1390,7 +1372,7 @@ html.rs-aura #ddChart .dd-lbl, html.rs-aura #vhChart .dd-lbl { fill: #20252a; st
           <li><b>Platzhalter nur bei glob (und schutz):</b> Bei entity wird <code>*</code> wörtlich genommen; die Regel trifft dann nichts. Die App warnt beim Speichern.</li>
           <li><b>Zähler-Schutz:</b> glob-, klasse-, integration-, unbenutzt- und vielschreiber-Regeln greifen nie bei Zählern (<code>state_class: total</code> bzw. <code>total_increasing</code>), damit das Energie-Dashboard keine Historie verliert. Für Zähler wirken nur schutz-, entity-, E:- und verwaist-Regeln sowie der HA-Standard (der bei Zählern nur die Kurzzeit kürzt – ihre Langzeit bleibt immer unbegrenzt). In der Tabelle Entitäten zeigt die Kurzzeit-Zelle dann den Chip „Z“ (Zähler; Tooltip nennt die Regel); der Hinweis „!“ an der Entität nennt die betroffene Regel ebenfalls.</li>
           <li><b>Daten dauerhaft schützen:</b> eine Regel vom Typ <b>schutz</b> (Kurzzeit global, Langzeit unbegrenzt fest; höchster Rang, auch vor E:). Im Tab Entitäten zeigt 🔒, was geschützt ist; der Löschplan lässt diese Entitäten aus.</li>
-          <li id="h-ha-standard"><b>HA-Standard (<code>HA:standard</code>):</b> bildet das Löschverhalten von Home Assistant in der Grundeinstellung ab (<a class="hverweis" href="#h-faq-ha-vorbereiten"><code>purge_keep_days: 10</code></a>): States, 5-Min-Statistik, Attribute und Events nach 10 Tagen, Langzeitstatistik nie. Sie gilt für alles, wofür keine andere Regel einen Wert setzt, auch für Zähler. Bei einer neuen Installation ist sie aktiv, bei bestehenden wird sie passiv ergänzt. Sie lässt sich nicht entfernen, nur passiv schalten. Die Kurzzeit ist einstellbar (Klick auf die Regel): Mit z. B. 90 Tagen wird sie zur Auffangregel für alles ohne eigene Regel – anders als eine glob-Regel <code>*</code>, die vor allen klasse-Regeln rangiert und Zähler auslässt. Die Kurzzeit gilt dann auch für die Events. Auch die <b>Langzeit</b> ist einstellbar (Voreinstellung unbegrenzt): Mit z. B. 1 Jahr wird die Regel zum <b>Lumpensammler</b> für die Stundenstatistik aller Entitäten ohne eigene Langzeit-Regel, <a class="hverweis" href="#h-faq-langzeit">Wie begrenze ich die Langzeit?</a> Die Langzeit der Zähler bleibt dabei immer erhalten. Die Linie „nur HA-Standard“ im Prognose-Verlauf rechnet immer mit 10 Tagen und unbegrenzter Langzeit. Ist sie aktiv, weist die App vor jedem Löschlauf aus dem Tab Löschen darauf hin.</li>
+          <li id="h-ha-standard"><b>HA-Standard (<code>HA:standard</code>):</b> bildet das Löschverhalten von Home Assistant in der Grundeinstellung ab (<a class="hverweis" href="#h-faq-ha-vorbereiten"><code>purge_keep_days: 10</code></a>): States, 5-Min-Statistik, Attribute und Events nach 10 Tagen, Langzeitstatistik nie. Sie gilt für alles, wofür keine andere Regel einen Wert setzt, auch für Zähler. Bei einer neuen Installation ist sie aktiv und folgt der erkannten Aufbewahrung des Recorders (ist diese nicht erkennbar, bleibt sie passiv), bei bestehenden Regeln wird sie passiv ergänzt. Hält sie kürzer als der Recorder, zeigt die App oben einen Hinweis; automatische Läufe starten erst, wenn die kürzere Zeit bestätigt oder angeglichen ist. Sie lässt sich nicht entfernen, nur passiv schalten. Die Kurzzeit ist einstellbar (Klick auf die Regel): Mit z. B. 90 Tagen wird sie zur Auffangregel für alles ohne eigene Regel – anders als eine glob-Regel <code>*</code>, die vor allen klasse-Regeln rangiert und Zähler auslässt. Die Kurzzeit gilt dann auch für die Events. Auch die <b>Langzeit</b> ist einstellbar (Voreinstellung unbegrenzt): Mit z. B. 1 Jahr wird die Regel zum <b>Lumpensammler</b> für die Stundenstatistik aller Entitäten ohne eigene Langzeit-Regel, <a class="hverweis" href="#h-faq-langzeit">Wie begrenze ich die Langzeit?</a> Die Langzeit der Zähler bleibt dabei immer erhalten. Die Linie „nur HA-Standard“ im Prognose-Verlauf rechnet immer mit 10 Tagen und unbegrenzter Langzeit. Ist sie aktiv, weist die App vor jedem Löschlauf aus dem Tab Löschen darauf hin.</li>
           <li><b>Vorschau:</b> Der Regeldialog zeigt Treffer und ob eine andere Regel irgendwo Vorrang hat. Die Spalten „Entitäten mit Kurzzeit/Langzeit aus dieser Regel“ (Tab Prognose) zählen Entitäten, keine Zeilen.</li>
         </ul>
         <h3 id="h-passiv">Aktiv und passiv</h3>
@@ -1632,7 +1614,7 @@ actions:
         <h3 id="h-faq-vorn">Wie fange ich mit den Regeln von vorn an?</h3>
         <p>Reiter Regeln → <b>Regeln verwalten …</b> → <b>Auf Startregeln zurücksetzen</b>. Alle Regeln werden durch die Startliste ersetzt (alle passiv außer <a class="hverweis" href="#h-ha-standard">HA-Standard</a>). Vorher sichert die App die bisherigen Regeln; unter „Sicherungen“ lässt sich jeder Stand wiederherstellen (die letzten 10 bleiben). Ein Stand mit genau dem Inhalt der Startliste trägt den Vermerk „= Startregeln“ – wer zweimal hintereinander zurücksetzt, findet die eigenen Regeln in der älteren Sicherung. Gesperrt, solange ein Löschlauf läuft.</p>
         <h3 id="h-faq-empfehlungen">Nach dem Zurücksetzen sind die Empfehlungen fast leer – warum?</h3>
-        <p>In den Startregeln ist <a class="hverweis" href="#h-ha-standard">HA-Standard</a> aktiv: Alles ohne eigene Regel behält seine Daten nur 10 Tage. Der Reiter Empfehlungen schlägt nur Vorhaltezeiten vor, die kürzer sind als die heute wirksame. Vielschreiber, große Attribute, nirgends verwendete, deaktivierte und verwaiste Entitäten (14–30 Tage) sowie Event-Typen (14 Tage) entfallen deshalb; übrig bleiben die Diagnose-Gruppen (7 Tage). Der Reiter weist darauf hin, solange HA-Standard aktiv ist und auf 10 Tagen steht; mit längerer Kurzzeit erscheinen die Vorschläge wieder, soweit sie kürzer sind. Ist die Regel <code>HA:standard</code> passiv, gilt wieder „global“ (<a class="hverweis" href="#h-faq-ha-vorbereiten">purge_keep_days</a>), und die Vorschläge erscheinen nach „Neu berechnen“ wieder.</p>
+        <p>In den Startregeln folgt <a class="hverweis" href="#h-ha-standard">HA-Standard</a> der Aufbewahrung des Recorders. Steht dieser auf 10 Tagen (Grundeinstellung), behält alles ohne eigene Regel seine Daten nur 10 Tage. Der Reiter Empfehlungen schlägt nur Vorhaltezeiten vor, die kürzer sind als die heute wirksame. Vielschreiber, große Attribute, nirgends verwendete, deaktivierte und verwaiste Entitäten (14–30 Tage) sowie Event-Typen (14 Tage) entfallen deshalb; übrig bleiben die Diagnose-Gruppen (7 Tage). Der Reiter weist darauf hin, solange HA-Standard aktiv ist und auf 10 Tagen steht; mit längerer Kurzzeit erscheinen die Vorschläge wieder, soweit sie kürzer sind. Ist die Regel <code>HA:standard</code> passiv, gilt wieder „global“ (<a class="hverweis" href="#h-faq-ha-vorbereiten">purge_keep_days</a>), und die Vorschläge erscheinen nach „Neu berechnen“ wieder.</p>
         <!-- Strategie beim Aufbau der Regeln, verlinkt neben dem Kasten „Wer schreibt am meisten?“ -->
         <h3 id="h-faq-reihenfolge">In welcher Reihenfolge lege ich Regeln an?</h3>
         <p>Welche Regel gewinnt, entscheidet allein der <a class="hverweis" href="#h-rang">Rang</a> (erst die Stufe nach dem Typ, dann die Position in der Liste) – nicht die Reihenfolge, in der du die Regeln anlegst. Die Reihenfolge bestimmt aber, was die Empfehlungen und „Wer schreibt am meisten?“ vorschlagen: Beide betrachten nur Entitäten ohne eigene Kurzzeit und schlagen nur Zeiten vor, die kürzer sind als die heute wirksame. Bewährt hat sich der Weg vom Groben zum Feinen: <b>erst Schutz und Auffangnetz, dann die gezielten Regeln, zuletzt die Ausnahmen.</b> Neue Regeln zunächst passiv anlegen und mit „passive Regeln mitrechnen“ prüfen.</p>
@@ -2513,6 +2495,7 @@ function zeigeKennung(a) {
 }
 // Vorlauf der Löschgrenzen (purge_keep_days, Regel HA:standard) – gelb ab 14, rot ab 7 Tagen; quittierbar
 const VORLAUF_TIP = "Vorlauf = Tage bis zur ersten Löschung des frühesten betroffenen Datensatzes (Stand der letzten Analyse); Entitäten, deren Daten schon gelöscht werden, zählen nicht. „Verstanden“ blendet die Warnung aus und nimmt sie aus der Ampel des Statusberichts; ändert sich die Grenze, kommt eine Entität ins Warnfenster oder wird sie rot, erscheint sie wieder.";
+const KUERZER_TIP = "Automatische Löschläufe starten mit HA:standard erst, wenn die kürzere Vorhaltezeit bestätigt oder an den Recorder angeglichen ist.";
 // Neuzugänge (Knopf „Neue Entitäten“)
 const VORLAUF_TIP_NEU = "Neue Entitäten seit der Bestätigung der Kurzzeit von HA:standard, gebündelt nach Gerät bzw. Integration. Je Bündel eine Regel anlegen oder „Standard passt“ wählen – das gilt, bis sich die Kurzzeit von HA:standard ändert.";
 function zeigeBanner(o, pruefung, vorlauf, datenbank) {
@@ -2532,16 +2515,18 @@ function zeigeBanner(o, pruefung, vorlauf, datenbank) {
     t.push([w.titel || (m ? m[1] : ""), w.titel ? w.text : (m ? m[2] : w.text), PKD_TIP, w.hilfe, w.hilfe_text]);
   }
   for (const w of vorlauf || []) {
-    if (w.wert === "neu") t.push([w.titel, w.text, VORLAUF_TIP_NEU, "", "", "", w.stufe === "rot", w.tabelle ? w.schluessel : "", "", true]);
+    if (w.wert === "kuerzer") { if (!w.quittiert) t.push([w.titel, w.text, KUERZER_TIP, "", "", w.schluessel, false, "", "", false, true]); }
+    else if (w.wert === "neu") t.push([w.titel, w.text, VORLAUF_TIP_NEU, "", "", "", w.stufe === "rot", w.tabelle ? w.schluessel : "", "", true]);
     else if (!w.quittiert) t.push([w.titel, w.text, VORLAUF_TIP, "", "", w.schluessel, w.stufe === "rot", w.tabelle ? w.schluessel : ""]);
   }
   // Warnung mit Verweis auf die Hilfe (z. B. FAQ „Erstinbetriebnahme“)
-  const banner = t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot, zeigen, klasse, neu]) =>
+  const banner = t.map(([titel, text, tip, hilfe, hilfeText, quitt, rot, zeigen, klasse, neu, angleichen]) =>
     `<div class="banner${rot ? " rot" : ""}${klasse ? " " + klasse : ""}"${tip ? ` title="${esc(tip)}"` : ""}>${titel ? `<b>${esc(titel)}</b> ` : ""}${esc(text)}` +
     `${hilfe ? `<a class="hverweis" href="#${esc(hilfe)}">→ ${esc(hilfeText || "Hilfe")}</a>` : ""}` +
     `${neu ? `<button class="quittieren" data-neu="1" title="Neue Entitäten je Gerät bzw. Integration: Regel anlegen oder „Standard passt“">Neue Entitäten …</button>` : ""}` +
     `${zeigen ? `<button class="quittieren" data-zeigen="${esc(zeigen)}" title="Tabelle Entitäten mit den betroffenen Entitäten öffnen, älteste zuerst">Betroffene Entitäten</button>` : ""}` +
-    `${quitt ? `<button class="quittieren" data-quitt="${esc(quitt)}" title="Warnung ausblenden – sie erscheint wieder, wenn sich die Grenze ändert oder sie rot wird">Verstanden</button>` : ""}</div>`);
+    `${angleichen ? `<button class="quittieren" data-angleichen="1" title="HA:standard auf die Aufbewahrung des Recorders setzen – die Regeln werden vorher gesichert">An Recorder angleichen</button><button class="quittieren" data-quitt="${esc(quitt)}" title="Die kürzere Vorhaltezeit ist gewollt – auch automatische Läufe dürfen damit löschen">So behalten</button>`
+      : quitt ? `<button class="quittieren" data-quitt="${esc(quitt)}" title="Warnung ausblenden – sie erscheint wieder, wenn sich die Grenze ändert oder sie rot wird">Verstanden</button>` : ""}</div>`);
   // Einfache Ansicht: Schalter und Datenbank stehen in der Checkliste; rote Warnungen bleiben offen, übrige zugeklappt
   const stumm = i => ["Löschen gesperrt:", "Automatik gesperrt:", "Recorder-Datenbank nicht erkannt:"].includes(t[i][0]) || (!t[i][0] && datenbank?.status === "detected" && i === 0);
   const rest = banner.map((_, i) => i).filter(i => !stumm(i) && !t[i][6]);
@@ -2619,9 +2604,16 @@ function neuEntitaetenDialog() {
     catch (e) { p.disabled = false; meldung("Speichern fehlgeschlagen", e.message); }
   };
 }
+async function angleicheHaStandard() {
+  const w = (S.status?.vorlauf || []).find(x => x.wert === "kuerzer"); if (!w) return;
+  if (!await frage("HA:standard angleichen", `Die Regel HA:standard hält Einzelwerte danach ${tageJahre(w.pkd)} statt ${tageJahre(w.grenze_tage)}. Die bisherigen Regeln werden vorher gesichert.`, "Angleichen")) return;
+  try { await ladeRegeln(); await regelnErsetzt(await postJson("vorlauf/angleichen", { version: S.version }), "HA:standard angeglichen"); }
+  catch (e) { meldung("Nicht angeglichen", e.message); }
+}
 const datumTag = t => t == null ? "–" : deAus(new Date(t * 86400000).toISOString().slice(0, 10));
 $("#banner").addEventListener("click", async ev => {
   if (ev.target.closest("button[data-neu]")) return neuEntitaetenDialog();
+  if (ev.target.closest("button[data-angleichen]")) return angleicheHaStandard();
   const z = ev.target.closest("button[data-zeigen]");
   if (z) return zeigeVorlaufEntitaeten(z.dataset.zeigen);
   const q = ev.target.closest("button[data-quitt]");
@@ -2637,28 +2629,36 @@ $("#banner").addEventListener("click", async ev => {
   ev.preventDefault();
   springeHilfe(a.getAttribute("href").slice(1));
 });
-// ein Stand für beide Analysen – Zeitpunkt der zuletzt gelaufenen, Laufzeit = Summe beider.
-// Veraltet (Analyse älter als 26 h oder Attribut-Analyse älter
-// als 26 h – die nächtliche Analyse führt beide aus) = Markierung am Knopf; der Stand steht im Knopf-Tooltip und in der Rückfrage.
+// Stand je Analyse. Veraltet = älter als der größte Abstand des Zeitplans (ohne Wochentage 26 h) = Markierung am Knopf;
+// der Stand steht im Knopf-Tooltip und in der Rückfrage.
+const WOCHENTAGE = ["mo", "di", "mi", "do", "fr", "sa", "so"];
+function planAbstand(tage) {
+  const w = (tage || []).map(t => WOCHENTAGE.indexOf(t)).filter(i => i >= 0).sort((a, b) => a - b);
+  const tageAbstand = w.length ? Math.max(...w.map((t, i) => ((w[(i + 1) % w.length] - t + 7) % 7) || 7)) : 1;
+  return (tageAbstand * 24 + 2) * 3600;
+}
 function standDaten(s, jetzt = Date.now() / 1000) {
-  const a = s.analyse || {}, at = s.attribute || {};
+  const a = s.analyse || {}, at = s.attribute || {}, o = s.optionen || {};
   const ta = +a.analyse_zeit || 0, tt = +at.analyse_zeit || 0;
   if (!ta) return null;
   const da = +a.analyse_dauer_s || 0, dt = tt ? +at.analyse_dauer_s || 0 : 0;
-  const anaAlt = jetzt - ta > 26 * 3600, attrAlt = !tt || jetzt - tt > 26 * 3600;
-  return { letzte: Math.max(ta, tt), dauer: da + dt, alt: anaAlt || attrAlt, tip: [
-    // die Zeile, die das ! am Knopf auslöst, beginnt mit „! “ (Tooltip: fett in der Warnfarbe)
-    `${anaAlt ? "! " : ""}Analyse: ${zeit(ta)} (${alterText(ta)}) · Dauer ${dauerText(da)}`,
-    tt ? `${attrAlt ? "! " : ""}Attribut-Analyse: ${zeit(tt)} (${alterText(tt)}) · Dauer ${dauerText(dt)}` : "! Attribut-Analyse: noch nicht gelaufen – Attribute geschätzt",
-    s.optionen?.analyse_nachts === false ? "" : anaAlt && attrAlt ? "Beide Analysen sind älter als 26 h – ist die nächtliche Analyse ausgefallen? „Analyse starten“ führt beide aus." : anaAlt ? "Die Analyse ist älter als 26 h – ist die nächtliche Analyse ausgefallen?" : "",
-    s.optionen?.analyse_nachts === false || s.optionen?.attribut_analyse_nachts === false ? "" : attrAlt && !anaAlt ? "Die Attribut-Analyse ist älter als 26 h – Attribut-Zahlen sind möglicherweise veraltet. „Analyse starten“ führt beide Analysen aus." : "",
-  ].filter(Boolean).join("\n") };
+  const eigen = !!(o.attribut_analyse_uhrzeit || o.attribut_analyse_tage?.length);
+  const anaAlt = jetzt - ta > planAbstand(o.analyse_tage);
+  const attrAlt = !tt || jetzt - tt > planAbstand(eigen ? o.attribut_analyse_tage : o.analyse_tage);
+  // die Zeile, die das ! am Knopf auslöst, beginnt mit „! “ (Tooltip: fett in der Warnfarbe)
+  return { dauer: da, dauerAttr: dt, anaAlt, attrAlt,
+    tip: [`${anaAlt ? "! " : ""}Analyse: ${zeit(ta)} (${alterText(ta)}) · Dauer ${dauerText(da)}`,
+      o.analyse_nachts !== false && anaAlt ? "Die Analyse ist älter als nach dem Zeitplan erwartet – ist ein geplanter Lauf ausgefallen?" : ""].filter(Boolean).join("\n"),
+    tipAttr: [tt ? `${attrAlt ? "! " : ""}Attribut-Analyse: ${zeit(tt)} (${alterText(tt)}) · Dauer ${dauerText(dt)}` : "! Attribut-Analyse: noch nicht gelaufen – Attribute geschätzt",
+      o.attribut_analyse_nachts !== false && tt && attrAlt ? "Die Attribut-Analyse ist älter als nach dem Zeitplan erwartet – Attribut-Zahlen sind möglicherweise veraltet." : ""].filter(Boolean).join("\n") };
 }
-let standTip = "";
+let standTip = "", standTipAttr = "";
 function zeigeStand(s) {
   const d = standDaten(s);
   standTip = d ? d.tip : "! Analyse: noch keine";
-  $("#btnAnalyse").classList.toggle("alt", !d || d.alt);
+  standTipAttr = d ? d.tipAttr : "! Attribut-Analyse: noch nicht gelaufen – Attribute geschätzt";
+  $("#btnAnalyse").classList.toggle("alt", !d || d.anaAlt);
+  $("#btnAttribute").classList.toggle("alt", !d || d.attrAlt);
 }
 const ANALYSE_SCHRITT = { states_meta: "Entitäten werden gelesen", states_tage: "States je Tag werden gezählt",
   states_24h: "Tageszuwachs wird berechnet", statistics: "Langzeitstatistik wird gezählt",
@@ -2666,9 +2666,10 @@ const ANALYSE_SCHRITT = { states_meta: "Entitäten werden gelesen", states_tage:
 function zeigeLauf(s) {
   const box = $("#lauf"), j = s.job, ersteAnalyse = !s.analyse?.analyse_zeit;
   const gesperrt = !!j || (ersteAnalyse && !s.fehler);
-  $("#btnAnalyse").disabled = gesperrt;
-  $("#btnAnalyse").title = (gesperrt ? (j?.art === "loeschen" ? "gesperrt, solange der Löschlauf läuft" : "gesperrt, solange eine Analyse läuft")
-    : "liest die Kennzahlen neu ein (ca. 1 min) und danach alle States für die Attribute (ca. 4–10 min) – beides nur lesend") + "\n\n" + standTip;
+  const sperrText = j?.art === "loeschen" ? "gesperrt, solange der Löschlauf läuft" : "gesperrt, solange eine Analyse läuft";
+  $("#btnAnalyse").disabled = $("#btnAttribute").disabled = gesperrt;
+  $("#btnAnalyse").title = (gesperrt ? sperrText : "liest die Kennzahlen neu ein – nur lesend") + "\n\n" + standTip;
+  $("#btnAttribute").title = (gesperrt ? sperrText : "liest alle States für die Attribute – nur lesend, bei großen Datenbanken lange") + "\n\n" + standTipAttr;
   box.classList.remove("fehlerbox");
   let imFenster = "";       // das Fenster „Wiederherstellung“ verdeckt die Anzeige hier oben
   if (j && j.art === "loeschen") {
@@ -2887,7 +2888,7 @@ const pb = b => b == null ? "–" : b === 0 ? "0 MB" : Math.abs(b) >= 1e9 ? I18N
 function rasterWerte(s, st) {
   const mitAttr = !!st.attribut_analyse, n = v => v || 0, g = st.zeilengroessen?.werte || {};
   const BS = g.B_STATE || 181, BK = g.B_KURZ || 82, BL = g.B_LTS || 79, BE = g.B_EVENT || 145;
-  const attr = (b, u) => mitAttr ? { w: n(b), b: true, u } : { fehlt: "fehlt", u: "„Analyse starten“ ausführen" };
+  const attr = (b, u) => mitAttr ? { w: n(b), b: true, u } : { fehlt: "fehlt", u: "„Attribut-Analyse“ ausführen" };
   const ist = {
     db: { w: st.db_bytes, gb: true, u: "Datei ohne Leerraum" },
     states: { w: n(s.bestand_states) * BS, b: true, u: `${kzahl(n(s.bestand_states))} Zeilen` },
@@ -6142,7 +6143,7 @@ async function verwalteRegeln() {
   };
   $("#vReset").onclick = async () => {
     if (!await frage("Auf Startregeln zurücksetzen",
-      `${regelZahl(v.aktuell)} werden ersetzt durch ${mzahl(v.vorlage.anzahl, "Startregel", "Startregeln")} (${v.vorlage.aktiv ? `davon ${zahl(v.vorlage.aktiv)} aktiv: ${HA_STD} – alles 10 Tage` : "alle passiv"}). ` +
+      `${regelZahl(v.aktuell)} werden ersetzt durch ${mzahl(v.vorlage.anzahl, "Startregel", "Startregeln")} (${v.vorlage.aktiv ? `davon ${zahl(v.vorlage.aktiv)} aktiv: ${HA_STD} – Einzelwerte ${wertAnzeige(v.vorlage.ha_standard)}` : "alle passiv"}). ` +
       "Vorher wird eine Sicherung angelegt, die sich hier wiederherstellen lässt. Zurücksetzen?", "Zurücksetzen")) return;
     try { await regelnErsetzt(await postJson("regeln/zuruecksetzen", { version: S.version }), "Startregeln geladen"); $("#dlg").close(); }
     catch (e) { fehler(e); }
@@ -6918,7 +6919,11 @@ function zeigeHaStandard(r) {
         }
       }
       // Der Dialog quittiert nicht – nach jeder Änderung erscheint das Banner, „Verstanden“ blendet es aus
-      try { await speichereRegeln({ ...S.regeln, regeln: S.regeln.regeln.map(x => x.id === r.id ? { ...x, aktiv, kurzzeit, langzeit } : x) }); $("#dlg").close(); }
+      try {
+        await speichereRegeln({ ...S.regeln, regeln: S.regeln.regeln.map(x => x.id === r.id ? { ...x, aktiv, kurzzeit, langzeit } : x) }); $("#dlg").close();
+        // „Kürzen bestätigen“ gilt auch für automatische Läufe
+        if (v?.gekuerzt?.kurzzeit) { await postJson("vorlauf/quittieren", { schluessel: `ha_standard:kuerzer:${v.nachher.kurzzeit}`, quittiert: true }); vorlaufNachladen(); }
+      }
       catch (e) { $("#dlgFehler").textContent = e.message; return; }
     }, true]]);
 }
@@ -7922,7 +7927,8 @@ async function starteLoeschen() {
     `Die Regel ${HA_STD} (HA-Standard) ist aktiv. Für alles ohne eigene Regel löscht dieser Lauf${haStdKurzzeit() === HA_STD_KZ ? " wie Home Assistant in der Grundeinstellung" : ""}:\n\n` +
     `• ${WNAME.kurzzeit}: alles älter als ${wertAnzeige(haStdKurzzeit())}\n• ${EV_NAME}: alle Event-Typen älter als ${wertAnzeige(haStdKurzzeit())}\n• ${WNAME.langzeit}: ${haStdLangzeit() === "unbegrenzt" ? "bleibt unbegrenzt" : "alles älter als " + wertAnzeige(haStdLangzeit()) + " (Zähler ausgenommen)"}\n\n` +
     `Längere Vorhaltezeiten (z. B. purge_keep_days 7300) wirken dann nur dort, wo eine eigene Regel gilt. ` +
-    `Wenn das nicht gewollt ist: abbrechen und die Regel ${HA_STD} im Tab „Regeln“ passiv schalten.\n\nTrotzdem weiter?`, "Weiter")) return;
+    `Wenn das nicht gewollt ist: abbrechen und die Regel ${HA_STD} im Tab „Regeln“ passiv schalten.` +
+    `${(S.status?.vorlauf || []).filter(w => w.wert === "kuerzer").map(w => "\n\n⚠ " + w.text).join("")}\n\nTrotzdem weiter?`, "Weiter")) return;
   const umfang = p.nur_regel ? `Regel ${p.nur_regel}` : "alle aktiven Regeln";
   // nur nennen, was wirklich gelöscht wird; Knopf „Starten“
   const zb = p.summe.zeilen_b_lauf || p.summe.zeilen_b || {}, b = p.stufe_b ? (p.auftraege_b || []).filter(a => !["nächster Lauf", "übersprungen"].includes(a.art_lauf)) : [];
@@ -9467,15 +9473,19 @@ async function starteJob(art) {
   catch (e) { meldung("Nicht gestartet", e.message); }
   pruefe();
 }
-// ein Knopf für beide Analysen (die Knöpfe der Integration in HA bleiben getrennt)
-$("#btnAnalyse").onclick = async () => {
-  const d = standDaten(S.status || {});
-  const dauer = d && d.dauer ? ` Zuletzt dauerten beide zusammen ${dauerText(d.dauer)}.` : " Das dauert etwa 5–10 Minuten.";
-  const stand = d ? `\n\nBisheriger Stand:\n${d.tip}` : "";
+// zwei Knöpfe: Analyse (Kennzahlen) und Attribut-Analyse (liest alle States, dauert deutlich länger)
+async function analyseFragen(art) {
+  const d = standDaten(S.status || {}), attr = art === "attribute", letzte = d && (attr ? d.dauerAttr : d.dauer);
+  const titel = attr ? "Attribut-Analyse starten" : "Analyse starten";
+  const was = attr ? "Liest alle States für die Attribute – nur lesend. Das dauert deutlich länger als die Analyse, bei großen Datenbanken viele Stunden."
+    : "Liest die Kennzahlen neu ein – nur lesend. Die Attribut-Zahlen bleiben auf dem Stand der letzten Attribut-Analyse.";
+  const dauer = letzte ? `\n\nZuletzt: ${dauerText(letzte)}.` : "";
+  const stand = d ? `\n\nBisheriger Stand:\n${attr ? d.tipAttr : d.tip}` : "";
   const gross = grossSatz((await api("einfach").catch(() => null))?.umfang);
-  if (await frage("Analyse starten", `${gross ? "⚠ " + gross + "\n\n" : ""}Liest erst die Kennzahlen neu ein und direkt danach alle States für die Attribute – beides nur lesend.${dauer}${stand}\n\nStarten?`, "Starten"))
-    starteJob("beide");
-};
+  if (await frage(titel, `${gross ? "⚠ " + gross + "\n\n" : ""}${was}${dauer}${stand}\n\nStarten?`, "Starten")) starteJob(art);
+}
+$("#btnAnalyse").onclick = () => analyseFragen("analyse");
+$("#btnAttribute").onclick = () => analyseFragen("attribute");
 
 async function ladeAlles(regelnAuch = true) {
   if (regelnAuch || !S.regeln) await ladeRegeln();

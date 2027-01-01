@@ -387,23 +387,31 @@ BEIDE = {"zusatz": {"schritt": "analyse"}}      # Analyse und danach Attribut-An
 
 
 async def nachtlauf():
-    """Täglich zur eingestellten Uhrzeit Analyse und Attribut-Analyse (nachtplan); beim ersten Start oder altem
-    Cache-Aufbau sofort die Analyse."""
+    """Analyse und Attribut-Analyse nach ihren Zeitplänen (nachtplan); beim ersten Start oder altem
+    Cache-Aufbau sofort die Analyse. Läuft gerade ein Job (auch ein Löschlauf), wartet das Fällige, bis er fertig ist."""
     if _cache_version() < analyse.CACHE_VERSION:
         _LOG.info("Cache fehlt oder hat alten Aufbau – starte Analyse")
         await starte_job("analyse")
     elif not os.path.exists(STRUKTUR):          # Erster Start mit Reiter Dashboard – Stand sofort erfassen
         _LOG.info("Struktur der Datenbank noch nicht erfasst – starte Analyse")
         await starte_job("analyse")
-    zuletzt = None
+    zuletzt, faellig = None, set()
     while True:
         await asyncio.sleep(30)
         await asyncio.to_thread(_auszug_verfallen)
-        jetzt = time.localtime()
-        art = nachtplan.auftrag(optionen(), time.strftime("%H:%M", jetzt))
-        if art and zuletzt != jetzt.tm_yday:
-            zuletzt = jetzt.tm_yday
-            await starte_job(art, **(BEIDE if art == "beide" else {}))
+        zuletzt = await plan_schritt(time.localtime(), zuletzt, faellig)
+
+
+async def plan_schritt(jetzt, zuletzt, faellig):
+    """Ein Takt des Zeitplans; liefert die geprüfte Minute. faellig wird ergänzt und nach dem Start geleert."""
+    opt = optionen()
+    minute = (jetzt.tm_yday, time.strftime("%H:%M", jetzt))
+    if minute != zuletzt:
+        faellig |= nachtplan.teile(nachtplan.auftrag(opt, minute[1], jetzt.tm_wday))
+    art = nachtplan.zusammen(faellig)
+    if art and not Z.job and await starte_job(art, **(BEIDE if art == "beide" else {})):
+        faellig.clear()
+    return minute
 
 
 
@@ -578,9 +586,9 @@ def _vorlauf_rechnen(pl=False):
     """Warnungen aus warnungen.vorlauf_pruefung; pl=False → Probelauf (aktive Regeln, Zeitraum purge_keep_days) holen."""
     if pl is False:
         pl = Z.probelauf(None, False)
-    rec = analyse.lies_recorder(f"{HA_CONFIG}/configuration.yaml")
-    return warnungen.vorlauf_pruefung(rec, pl, rg.lade(REGELN, VORLAGE), _vorlauf_quittiert(),
-                                      erstellt=warnungen.erstellt_aus_registry(ENTITY_REGISTRY))
+    rec = _recorder()
+    return _hinweis_kuerzer(pl) + warnungen.vorlauf_pruefung(rec, pl, rg.lade(REGELN, VORLAGE), _vorlauf_quittiert(),
+                                                             erstellt=warnungen.erstellt_aus_registry(ENTITY_REGISTRY))
 
 
 async def vorlauf_status(warten=False):
@@ -685,7 +693,7 @@ async def vorlauf_quittieren(request):
     body = await request.json()
     schl = str(body.get("schluessel") or "")
     # Dazu „Standard passt“ je Bündel neuer Entitäten (Gerät bzw. Integration, gekoppelt an die Kurzzeit-Grenze)
-    if not re.fullmatch(r"(pkd|ha_standard):(kurzzeit|langzeit):\d{1,5}|ha_standard:neu:(geraet|integration):[A-Za-z0-9_.-]{1,64}:\d{1,5}", schl):
+    if not re.fullmatch(r"(pkd|ha_standard):(kurzzeit|langzeit):\d{1,5}|ha_standard:kuerzer:\d{1,5}|ha_standard:neu:(geraet|integration):[A-Za-z0-9_.-]{1,64}:\d{1,5}", schl):
         return web.json_response({"fehler": "Unbekannter Schlüssel"}, status=400)
     q = await asyncio.to_thread(_vorlauf_quittiert)
     if body.get("quittiert", True):
@@ -1368,6 +1376,9 @@ async def einfach_vorlage(request):
     daten = rg.speichere(REGELN, neu)
     _std_quittungen_verwerfen(alt, daten)
     einfach.bestaetige(MERKER, "regeln", einfach.fingerabdruck(daten))
+    k = _ha_standard_kuerzer()
+    if k:   # die Vorlage wurde ausdrücklich bestätigt
+        bericht.schreibe_json(VORLAUF_QUITT, {**_vorlauf_quittiert(), k["schluessel"]: time.time()})
     _LOG.info("Vorlage %s übernommen: %s", body["profil"], _regeln_aenderung_text(alt, daten))
     return web.json_response({"ok": True, "sicherung": sicherung, "version": Z.mtime(REGELN)})
 
@@ -1475,6 +1486,8 @@ def _std_quittungen_verwerfen(alt, neu):
         return
     q = _vorlauf_quittiert()
     praefixe = tuple(":".join(("ha_standard", art, "")) for art in arten)
+    if "kurzzeit" in arten:
+        praefixe += ("ha_standard:kuerzer:",)
     rest = {k: v for k, v in q.items() if not k.startswith(praefixe)}
     if len(rest) != len(q):
         bericht.schreibe_json(VORLAUF_QUITT, rest)
@@ -1490,9 +1503,61 @@ def _ersetze_regeln(daten, grund):
                               "ueberschneidungen": rg.entity_ueberschneidungen(daten)})
 
 
+def _recorder():
+    return analyse.lies_recorder(f"{HA_CONFIG}/configuration.yaml")
+
+
 def _vorlage():
+    """Startregeln; HA:standard an die Recorder-Aufbewahrung angepasst."""
     with open(VORLAGE, encoding="utf-8") as f:
-        return rg.lies_import(json.load(f))
+        daten = rg.lies_import(json.load(f))
+    return rg.ha_standard_an_recorder(daten, analyse.recorder_aufbewahrung(_recorder()))
+
+
+def _regeln_anlegen():
+    """Erste Installation: Startregeln passend zum Recorder speichern. Vorhandene Regeln bleiben unberührt."""
+    if not os.path.exists(REGELN) and os.path.exists(VORLAGE):
+        rg.speichere(REGELN, _vorlage())
+
+
+def _ha_standard_kuerzer():
+    """{tage, pkd, schluessel, bestaetigt}, wenn die aktive Regel HA:standard kürzer hält als der Recorder, sonst None."""
+    pkd = analyse.recorder_aufbewahrung(_recorder())
+    tage = rg.ha_standard_kuerzer(rg.lade(REGELN, VORLAGE), pkd)
+    if tage is None:
+        return None
+    schl = f"ha_standard:kuerzer:{tage}"
+    return {"tage": tage, "pkd": pkd, "schluessel": schl, "bestaetigt": schl in _vorlauf_quittiert()}
+
+
+def _hinweis_kuerzer(pl):
+    """Hinweis für das Banner samt Menge, die HA:standard nach heutigem Stand löscht."""
+    k = _ha_standard_kuerzer()
+    if not k:
+        return []
+    n = zeilen = 0
+    for e in (pl or {}).get("entitaeten") or []:
+        if ((e.get("werte") or {}).get("kurzzeit") or {}).get("regel") == rg.HA_STANDARD_ID and e.get("loesch_summe"):
+            n += 1
+            zeilen += e["loesch_summe"]
+    menge = f" Nach heutigem Stand sind das {zeilen} Zeilen von {n} Entitäten." if zeilen else ""
+    return [{"art": "vorlauf", "quelle": "ha_standard", "wert": "kuerzer", "stufe": "gelb", "schluessel": k["schluessel"],
+             "quittiert": k["bestaetigt"], "grenze_tage": k["tage"], "pkd": k["pkd"], "entitaeten": n, "zeilen": zeilen,
+             "titel": "HA:standard löscht früher als der Recorder:",
+             "text": f"Die Regel HA:standard hält Einzelwerte {k['tage']} Tage, der Recorder {k['pkd']} Tage.{menge}"}]
+
+
+async def vorlauf_angleichen(request):
+    """HA:standard auf die Recorder-Aufbewahrung setzen (mit Sicherung der Regeln)."""
+    body = await request.json()
+    gesperrt = _ersetzen_gesperrt(body)
+    if gesperrt is not None:
+        return gesperrt
+    pkd = analyse.recorder_aufbewahrung(_recorder())
+    daten = rg.lade(REGELN, VORLAGE)
+    if rg.ha_standard_kuerzer(daten, pkd) is None:
+        return web.json_response({"fehler": "HA:standard ist nicht kürzer als der Recorder"}, status=409)
+    return _ersetze_regeln(rg.ha_standard_an_recorder(daten, pkd), "angleichen")
 
 
 async def regeln_verwalten(_request):
@@ -1500,7 +1565,8 @@ async def regeln_verwalten(_request):
     Startvorlage markiert Stände mit genau dem Inhalt der Startregeln."""
     vorlage = _vorlage()
     fp = rg.fingerabdruck(vorlage)
-    return web.json_response({"aktuell": rg.kennzahlen(rg.lade(REGELN, VORLAGE), fp), "vorlage": rg.kennzahlen(vorlage),
+    return web.json_response({"aktuell": rg.kennzahlen(rg.lade(REGELN, VORLAGE), fp), "vorlage": {**rg.kennzahlen(vorlage), "ha_standard": next(
+                                  (r.get("kurzzeit") for r in vorlage["regeln"] if r["id"] == rg.HA_STANDARD_ID), None)},
                               "sicherungen": rg.liste_sicherungen(SICHERUNGEN, fp), "behalten": rg.SICHERUNGEN_BEHALTEN,
                               "gesperrt": bool(Z.job and Z.job.get("art") == "loeschen")})
 
@@ -2320,6 +2386,12 @@ async def _loesch_plan_rechnen(regel, ausnahme):
     p["sperren"] = loeschen.sperren(p, frei, Z.job, os.environ.get("SUPERVISOR_TOKEN"), pkd)
     # Läufe aus HA analysieren bei altem Stand vorher selbst – dafür keine Sperre wegen der Analyse
     p["sperren_auto"] = loeschen.sperren(p, frei, Z.job, os.environ.get("SUPERVISOR_TOKEN"), pkd, analyse_pruefen=False)
+    # Läufe ohne Rückfrage: HA:standard kürzer als der Recorder braucht einmal eine ausdrückliche Bestätigung
+    if regel in (None, rg.HA_STANDARD_ID):
+        k = await asyncio.to_thread(_ha_standard_kuerzer)
+        if k and not k["bestaetigt"]:
+            p["sperren_auto"].append(f"HA:standard hält nur {k['tage']} Tage, der Recorder {k['pkd']} Tage – bitte in der App "
+                                     "angleichen oder mit „So behalten“ bestätigen.")
     # Recorder-Schema nicht freigegeben → jeder Löschlauf gesperrt (manuell, aus HA, Nachtlauf), Analysen laufen weiter
     p["schema"] = await asyncio.to_thread(_schema_befund)
     if p["schema"]["befund"]:
@@ -2402,7 +2474,12 @@ async def _starte_lauf(p, ausgeloest):
         await asyncio.to_thread(_protokoll_aufraeumen)
         if Z.letzter_job.get("schaden"):        # eine gelungene Analyse nähme die Meldung wieder weg
             return
-        await starte_job("beide", **BEIDE)      # Auch die Attribut-Analyse, sonst bleibt sie bis zur nächsten Nacht stehen
+        # Die Attribut-Analyse nur, wenn sie der täglichen Analyse folgt – sonst gilt ihr eigener Zeitplan (oder „aus“)
+        opt = optionen()
+        if opt.get("attribut_analyse_nachts") is False or nachtplan.eigener_plan(opt):
+            await starte_job("analyse")
+        else:
+            await starte_job("beide", **BEIDE)
 
     ok = await starte_job("loeschen", lauf.fuehre_aus, {"fortschritt": lauf.fortschritt, "nur_regel": p["nur_regel"]}, danach)
     if ok:
@@ -3048,7 +3125,7 @@ def _nicht_ausgefuehrt(pl, regel_daten, stufe_b=False):
 
 # App-Optionen, die es nicht mehr gibt. Ein früher gespeicherter Wert bleibt sonst in der Konfiguration beim Supervisor
 # stehen, und der meldet ihn bei jedem API-Aufruf der App als unbekannte Option (bei Läufen alle 5 s wegen /jobs/info).
-VERALTETE_OPTIONEN = ("analyse_uhrzeit", "purge_keep_days", "sprache", "bericht_regelcheck_rot", "bericht_abdeckung_gelb_pct")
+VERALTETE_OPTIONEN = ("purge_keep_days", "sprache", "bericht_regelcheck_rot", "bericht_abdeckung_gelb_pct")
 
 
 def veraltete_optionen(optionen):
@@ -3109,6 +3186,10 @@ def host_adresse(core, netz):
 
 async def beim_start(app):
     await asyncio.to_thread(_protokoll_aufraeumen)
+    try:
+        await asyncio.to_thread(_regeln_anlegen)
+    except Exception:  # noqa: BLE001 – der Start geht auch ohne
+        _LOG.exception("Startregeln nicht angelegt")
     await asyncio.to_thread(_auszug_loeschen)          # Rest einer Wiederherstellung vor dem Neustart
     await asyncio.to_thread(bytewerte.messwerte_setzen, STRUKTUR)   # Gemessene Zeilengrößen ab dem Start
     try:   # Prüfung bei jedem Start (die GUI zeigt sie als Banner)
@@ -3176,6 +3257,7 @@ def erstelle_app():
         web.post("/api/optimierungen/ignorieren", optimierung_ignorieren),
         web.post("/api/vorlauf/quittieren", vorlauf_quittieren),
         web.post("/api/vorlauf/vorschau", vorlauf_vorschau),
+        web.post("/api/vorlauf/angleichen", vorlauf_angleichen),
         web.post("/api/idliste", idliste_ablegen),
         web.get("/api/regelcheck", regelcheck_lesen),
         web.post("/api/regelcheck/vorschau", regelcheck_vorschau),

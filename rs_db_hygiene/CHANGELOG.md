@@ -4,6 +4,15 @@ Kurzfassung je Version.
 Alle 0.1.x-Versionen: nur Analyse und Probelauf – es wird nichts gelöscht.
 Ab 0.2.0: Löschen der Kurzzeit-States per recorder.purge_entities, nur auf Knopfdruck und mit Hauptschalter.
 
+## 1.1.0 – Zeitpläne, sichere Vorgabe, neues Icon
+
+- HA:standard folgt bei neuen Installationen (und bei „Auf Startregeln zurücksetzen“) der Aufbewahrung des Recorders; ist sie nicht erkennbar, bleibt die Regel passiv. Vorhandene Regeln werden nicht geändert.
+- Hält HA:standard kürzer als der Recorder, zeigt die App einen Hinweis mit Menge und den Knöpfen „An Recorder angleichen“ (mit Sicherung) und „So behalten“. Bis dahin starten automatische Läufe mit HA:standard nicht – das gilt auch für bestehende Installationen.
+- Analyse und Attribut-Analyse getrennt planbar: Ein/Aus, Wochentage und Uhrzeit. Ohne eigene Angaben folgt die Attribut-Analyse wie bisher der Analyse. Fällt ein Termin in einen laufenden Job, startet er danach.
+- „Analyse starten“ führt nur noch die Analyse aus; die Attribut-Analyse hat einen eigenen Knopf.
+- Behoben: Die eingestellte Uhrzeit (`analyse_uhrzeit`) wurde beim App-Start wieder aus der Konfiguration entfernt.
+- Neues Icon und Logo.
+
 ## 1.0.0 – DB Hygiene MariaDB Edition (App und Integration)
 
 - Eigenständige Ausgabe mit eigenem Namen und eigener Versionszählung ab 1.0.0. Inhaltlich auf dem Stand 0.7.6b5.3.

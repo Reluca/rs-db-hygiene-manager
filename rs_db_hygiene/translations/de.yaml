@@ -40,13 +40,22 @@ configuration:
     description: Höchstdauer einer einzelnen Abfrage der Analyse, 120 bis 3600, Vorgabe 120. Erhöhen, wenn die Analyse mit MariaDB-Fehler 1969 abbricht.
   analyse_nachts:
     name: Tägliche Analyse
-    description: "Startet die Analyse einmal am Tag zur eingestellten Uhrzeit. Ausgeschaltet läuft sie nur auf Knopfdruck."
+    description: "Startet die Analyse zur eingestellten Uhrzeit an den gewählten Wochentagen. Ausgeschaltet läuft sie nur auf Knopfdruck."
   analyse_uhrzeit:
-    name: Uhrzeit der täglichen Analyse
+    name: Uhrzeit der Analyse
     description: "Format HH:MM, Vorgabe 23:55. Die Tagesstände der Charts zählen für den Tag, an dem die Analyse startet."
+  analyse_tage:
+    name: Wochentage der Analyse
+    description: "Ohne Auswahl jeden Tag."
   attribut_analyse_nachts:
-    name: Attribut-Analyse mit der täglichen Analyse
-    description: "Liest nach der Analyse alle States für die Attribute. Bei großen Datenbanken dauert das lange; ausgeschaltet läuft sie nur auf Knopfdruck."
+    name: Geplante Attribut-Analyse
+    description: "Liest alle States für die Attribute; bei großen Datenbanken dauert das lange. Ausgeschaltet läuft sie nur auf Knopfdruck."
+  attribut_analyse_uhrzeit:
+    name: Eigene Uhrzeit der Attribut-Analyse
+    description: "Format HH:MM. Ohne eigene Uhrzeit und Wochentage startet sie direkt nach der Analyse."
+  attribut_analyse_tage:
+    name: Eigene Wochentage der Attribut-Analyse
+    description: "Ohne Auswahl folgt sie der Analyse; mit eigener Uhrzeit oder eigenen Wochentagen läuft sie unabhängig davon."
   db_pfad:
     name: Pfad der Recorder-Datenbank
     description: Wird nur lesend geöffnet.

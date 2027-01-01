@@ -59,16 +59,33 @@ The app reads the connection from the Recorder configuration (`db_typ: auto`). I
   continues from its last checkpoint when you start it again.
 - There is no repack on MariaDB: the app never runs `OPTIMIZE TABLE`. Restoring from a single database file works with SQLite files only.
 - With `db_typ: auto`, an unreadable configuration no longer falls back to an unused SQLite file; the app reports the problem instead.
+- Known limitations on very large databases: only the daily counts of `states` and the statistics tables are read in portions, other queries
+  (for example events) run in one piece. Delete statements of the integration have a fixed time limit of 30 seconds that `mariadb_timeout_s` does not change.
 
-## Daily analysis
+## Scheduled analyses
 
 | Option | Meaning |
 |---|---|
-| `analyse_nachts` | Run the analysis once a day (default on). |
+| `analyse_nachts` | Run the analysis on schedule (default on). |
 | `analyse_uhrzeit` | Time as `HH:MM` (default `23:55`). |
-| `attribut_analyse_nachts` | Run the attribute analysis afterwards (default on). It reads all states and takes long on large databases. |
+| `analyse_tage` | Weekdays (`mo`, `di`, `mi`, `do`, `fr`, `sa`, `so` = Monday to Sunday); empty = every day. |
+| `attribut_analyse_nachts` | Run the attribute analysis on schedule (default on). It reads all states and takes long on large databases. |
+| `attribut_analyse_uhrzeit` | Own time of the attribute analysis. |
+| `attribut_analyse_tage` | Own weekdays of the attribute analysis; empty = every day (if it has an own time). |
 
-The daily run also continues an attribute analysis you stopped earlier; switch `attribut_analyse_nachts` off to avoid that.
+- Without an own time and own weekdays the attribute analysis starts right after the analysis, as before.
+- With an own time or own weekdays it is independent, also when the analysis is switched off. An unset own time falls back to `analyse_uhrzeit`.
+- The attribute analysis does not require a current analysis.
+- A scheduled run that falls into another job (including a deletion run) starts when that job is finished. This waiting state is lost if the app restarts.
+- A scheduled attribute analysis continues an unfinished one, also one you stopped. An analysis interrupted by a restart is resumed at app start.
+- The button "Analyse starten" runs the analysis only; the attribute analysis has its own button.
+
+## Default rule `HA:standard`
+
+On a new installation and after "reset to starting rules", `HA:standard` takes over the retention of the recorder (`purge_keep_days`). If that cannot be detected
+(configuration not readable, or `auto_purge: false` without `purge_keep_days`), the rule stays passive. Existing rules are never changed silently.
+If the rule keeps data for a shorter time than the recorder, the app shows a notice with the amount affected and offers to align it (rules are backed up first)
+or to keep it. Until you have done one of the two, runs from Home Assistant that include `HA:standard` do not start.
 
 ### Simple view and "next step"
 

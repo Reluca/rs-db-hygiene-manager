@@ -136,7 +136,9 @@ Before every sharp deletion run, the app tests the connection, Recorder schema a
 
 **Simple view:** the app starts with a short checklist ("your next step"), three retention templates and plain-language warnings before anything is deleted. All other tabs are one click away ("Expert view"). Nothing is deleted or enabled without your confirmation.
 
-**Daily analysis:** `analyse_nachts`, `analyse_uhrzeit` (default `23:55`) and `attribut_analyse_nachts` switch the daily run and its attribute analysis. Without them nothing changes.
+**Scheduled analyses:** analysis and attribute analysis can be switched on or off and scheduled separately by weekday and time (`analyse_*`, `attribut_analyse_*`). Without changes nothing differs from before.
+
+**Safe default rule:** `HA:standard` follows the retention of the recorder on new installations. A shorter value is pointed out and must be confirmed before automatic runs delete with it.
 
 **MariaDB privileges:** grant the analysis account `SELECT` on the Home Assistant Recorder database (including `information_schema` visibility for that schema). It does not need `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `LOCK TABLES` or `PROCESS`. The Home Assistant Recorder's own configured MariaDB account remains responsible for writes. For least privilege, use a separate read-only user in `db_analyse_benutzer` / `db_analyse_passwort`.
 
